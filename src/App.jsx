@@ -35,6 +35,7 @@ export default function App() {
   const [clock, setClock] = useState(clockText());
   const [seen, setSeenState] = useState(getSeen);
   const [bell, setBell] = useState(false);
+  const [adminGo, setAdminGo] = useState({sec: '', n: 0});  // 알림에서 관리 탭의 특정 항목으로 바로 이동
   const busy = useRef(false);
   const year = useRef('');  // 화면에서 보고 있는 연도 (빈 값이면 올해)
   const boardMonthRef = useRef('');
@@ -229,8 +230,8 @@ export default function App() {
       onOpen: () => { markSeen([x]); setTab('supply'); },
       onDismiss: () => markSeen([x])
     }));
-    if (data.admin && data.todo?.supply > 0) out.push({key: 'ts', text: `처리할 비품 요청 ${data.todo.supply}건`, onOpen: () => setTab('admin')});
-    if (data.admin && data.todo?.pay > 0) out.push({key: 'tp', text: `납부 확인 대기 ${data.todo.pay}건`, onOpen: () => setTab('admin')});
+    if (data.admin && data.todo?.supply > 0) out.push({key: 'ts', text: `처리할 비품 요청 ${data.todo.supply}건`, onOpen: () => { setAdminGo(g => ({sec: 'supply', n: g.n + 1})); setTab('admin'); }});
+    if (data.admin && data.todo?.pay > 0) out.push({key: 'tp', text: `납부 확인 대기 ${data.todo.pay}건`, onOpen: () => { setAdminGo(g => ({sec: 'pay', n: g.n + 1})); setTab('admin'); }});
     return out;
   }, [data, seen, markSeen]);
 
@@ -260,14 +261,14 @@ export default function App() {
           <p id="today">{home ? todayText(home) : ''}</p>
           <div className="tabs" role="tablist">
             {TABS.filter(([id]) => id !== 'admin' || data.admin).map(([id, text, tid]) => (
-              <button key={id} type="button" role="tab" id={tid} aria-selected={shown === id} onClick={() => setTab(id)}>{text}</button>
+              <button key={id} type="button" role="tab" id={tid} aria-selected={shown === id} onClick={() => { setAdminGo({sec: '', n: 0}); setTab(id); }}>{text}</button>
             ))}
           </div>
           {shown === 'records' && <Records data={data} month={month || chooseMonth(data, '')} onMonth={changeMonth} />}
           {shown === 'pay' && <Pay data={data} picked={picks} setPicked={setPicked} onSend={send} />}
           {shown === 'board' && data.board && <Board data={data} month={boardMonth} list={boardList} onMonth={showBoardMonth} />}
           {shown === 'supply' && <Supply data={data} run={run} />}
-          {shown === 'admin' && <Admin onChanged={() => load(true)} />}
+          {shown === 'admin' && <Admin go={adminGo} onChanged={() => load(true)} />}
           <button id="out" onClick={logout}>로그아웃</button>
         </section>
       )}

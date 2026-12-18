@@ -31,13 +31,14 @@ function SupplyRow({s, act}) {
   );
 }
 
-export default function Admin({onChanged}) {
+export default function Admin({onChanged, go}) {
   const wait = useWait();
   const [a, setA] = useState(null);
   const [form, setForm] = useState({});
   const [fix, setFix] = useState({uid: '', day: '', action: 'waive'});
   const [hol, setHol] = useState({day: '', name: ''});
-  const [sec, setSec] = useState('');
+  const [sec, setSec] = useState(go?.sec || '');
+  useEffect(() => { if (go?.sec) setSec(go.sec); }, [go]);  // 알림에서 눌러 들어온 항목을 바로 엽니다.
 
   const refresh = useCallback(async () => {
     const s = await call('admin_state');
