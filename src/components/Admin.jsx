@@ -57,7 +57,7 @@ export default function Admin({onChanged}) {
     try {
       await call(op, body);
       await refresh();
-      if (changed) onChanged?.();
+      onChanged?.();  // 상단 알림 숫자도 새로 고침
       return true;
     } catch (e) {
       alert(e.message);

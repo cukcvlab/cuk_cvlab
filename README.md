@@ -1,4 +1,6 @@
-# cuk_cvlab — 연구실 출석체크 + 비품 청구 (React + Supabase)
+# cuk_cvlab — CUK CVLab (출석체크 · 비품 청구, React + Supabase)
+
+> 이미 운영 중이면 `supabase/reset.sql` 은 다시 실행하지 마세요(모든 데이터가 지워져요). 기능이 추가될 때는 `supabase/stats.sql` 처럼 데이터를 건드리지 않는 파일만 실행하면 됩니다.
 
 ## 처음 한 번 설정
 1. Supabase → SQL Editor: (이전 버전을 실행한 적이 있다면 `supabase/reset.sql` 먼저) → `supabase/schema.sql` 전체 Run.
@@ -6,7 +8,7 @@
 2. Supabase → Authentication
    - URL Configuration: Site URL = `https://cukcvlab.github.io/cuk_cvlab/`, Redirect URLs 에도 같은 주소 추가.
    - Sign In / Providers → Email: "Confirm email" 켜기(기본값), 최소 비밀번호 6자.
-   - Emails → SMTP Settings: 사용자 지정 SMTP 설정 (기본 메일 서버는 팀 구성원에게만 시간당 2통). Sender name 에 `연구실 출석체크` 입력.
+   - Emails → SMTP Settings: 사용자 지정 SMTP 설정 (기본 메일 서버는 팀 구성원에게만 시간당 2통). Sender name 에 `CUK CVLab` 입력.
    - Emails → Templates: `supabase/email-templates/` 의 두 파일을 Confirm sign up / Reset password 에 붙여넣기 (사용자 지정 SMTP가 켜져 있어야 저장됨).
 3. 앱에서 학교 메일(@catholic.ac.kr)로 가입 → 메일 인증 → 로그인.
 4. 첫 관리자 지정 (SQL Editor, 이메일은 본인 것으로):

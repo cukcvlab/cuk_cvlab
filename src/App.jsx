@@ -1,7 +1,7 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {call, signIn, signUp, signOut, sendRecovery, setNewPassword, consumeAuthHash} from './api';
 import {position} from './geo';
-import {getSession, lastView, saveView} from './session';
+import {getSeen, getSession, lastView, saveView, setSeen} from './session';
 import {chooseMonth, homeOf, todayText, won} from './format';
 import {useWait} from './Wait';
 import {LoginForm, JoinForm, SentNotice, ForgotForm, NewPasswordForm} from './components/Auth';
@@ -10,6 +10,7 @@ import Pay from './components/Pay';
 import Board from './components/Board';
 import Supply from './components/Supply';
 import Admin from './components/Admin';
+import Notices from './components/Notices';
 
 const TABS = [['records', '출석 내역', 'tabRecords'], ['pay', '납부', 'tabPay'], ['board', '출석현황', 'tabBoard'], ['supply', '비품', 'tabSupply'], ['admin', '관리', 'tabAdmin']];
 const tabOf = hash => (TABS.some(t => t[0] === hash) ? hash : 'records');
@@ -32,6 +33,8 @@ export default function App() {
   const [boardMonth, setBoardMonth] = useState('');
   const [boardList, setBoardList] = useState(cached?.board?.month || []);
   const [clock, setClock] = useState(clockText());
+  const [seen, setSeenState] = useState(getSeen);
+  const [bell, setBell] = useState(false);
   const busy = useRef(false);
   const year = useRef('');  // 화면에서 보고 있는 연도 (빈 값이면 올해)
   const boardMonthRef = useRef('');
@@ -205,6 +208,32 @@ export default function App() {
     load();
   };
 
+
+  // 상단 알림: 내 비품의 처리 결과 + (관리자) 처리할 일
+  const markSeen = useCallback(list => {
+    const next = {...(getSeen() || {})};
+    list.forEach(x => { next[x.id] = x.status; });
+    setSeen(next);
+    setSeenState(next);
+  }, []);
+  useEffect(() => {  // 처음 쓰는 브라우저에서는 지난 일을 알림으로 띄우지 않고 현재 상태만 기록합니다.
+    if (data?.supplies && seen === null) markSeen(data.supplies);
+  }, [data, seen, markSeen]);
+  const notices = useMemo(() => {
+    if (!data || !seen) return [];
+    const out = [];
+    const verb = {승인: '승인됐어요', 반려: '반려됐어요', 구매완료: '구매가 끝났어요. 받으면 "수령했어요"를 눌러 주세요'};
+    (data.supplies || []).filter(x => verb[x.status] && seen[x.id] !== x.status).forEach(x => out.push({
+      key: 's' + x.id + x.status,
+      text: `비품 '${x.item}' ${verb[x.status]}${x.status === '반려' && x.note ? ` (${x.note})` : ''}`,
+      onOpen: () => { markSeen([x]); setTab('supply'); },
+      onDismiss: () => markSeen([x])
+    }));
+    if (data.admin && data.todo?.supply > 0) out.push({key: 'ts', text: `처리할 비품 요청 ${data.todo.supply}건`, onOpen: () => setTab('admin')});
+    if (data.admin && data.todo?.pay > 0) out.push({key: 'tp', text: `납부 확인 대기 ${data.todo.pay}건`, onOpen: () => setTab('admin')});
+    return out;
+  }, [data, seen, markSeen]);
+
   const rec = home?.rec;
   const night = !!home?.night;
   const goDisabled = !ready || !data || (!night && !!rec);
@@ -213,9 +242,10 @@ export default function App() {
 
   return (
     <>
-      <h2>연구실 출석체크</h2>
+      <h2>CUK CVLab</h2>
       <div id="clock">{clock}</div>
       <p id="info">{screen === 'main' && data ? `${data.name} 님` + (home?.workday === false ? '\n오늘은 휴일입니다' : '') : info}</p>
+      {screen === 'main' && data && <Notices items={notices} open={bell} onToggle={() => setBell(b => !b)} />}
       {screen === 'login' && <LoginForm onLogin={login} onJoin={() => { setScreen('join'); setInfo(''); }} onForgot={() => { setScreen('forgot'); setInfo(''); }} />}
       {screen === 'join' && <JoinForm onJoin={join} onBack={() => { setScreen('login'); setInfo(''); }} />}
       {screen === 'sent' && <SentNotice email={sentTo} onBack={() => setScreen('login')} />}

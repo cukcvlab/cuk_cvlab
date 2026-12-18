@@ -24,3 +24,13 @@ export function saveView(s) {
     else localStorage.removeItem('cvlab.view');
   } catch {}
 }
+
+// 비품 알림: 사용자가 이미 확인한 비품 상태 {비품id: 상태} (사용자별로 이 브라우저에 저장)
+export const getSeen = () => (read('seen') || {})[getSession()?.uid] ?? null;
+export function setSeen(map) {
+  try {
+    const all = read('seen') || {};
+    all[getSession()?.uid] = map;
+    localStorage.setItem('cvlab.seen', JSON.stringify(all));
+  } catch {}
+}
