@@ -13,6 +13,7 @@ import Supply from './components/Supply';
 import Admin from './components/Admin';
 import Schedule from './components/Schedule';
 import MyStats from './components/MyStats';
+import PageTitle from './components/PageTitle';
 import Notices from './components/Notices';
 import Icon, {Logo} from './components/Icons';
 import Leave from './components/Leave';
@@ -367,11 +368,10 @@ export default function App() {
                 <Records data={data} month={month || chooseMonth(data, '')} onMonth={changeMonth} />
               </>
             )}
-            {shown !== 'records' && (
-              <h1 className="pagetitle">
-                {PERSONAL.includes(shown) && <button type="button" id="pageBack" className="iconbtn" aria-label="뒤로" onClick={() => openTab('records')}>←</button>}
+            {shown !== 'records' && shown !== 'admin' && (
+              <PageTitle onBack={PERSONAL.includes(shown) ? () => openTab('records') : null}>
                 {shown === 'supply' ? (reqSub === 'leave' ? '지각비 면제 신청' : '비품 신청') : TITLES[shown]}
-              </h1>
+              </PageTitle>
             )}
             {shown === 'pay' && <Pay data={data} picked={picks} setPicked={setPicked} onSend={send} />}
             {shown === 'schedule' && <Schedule today={data.today} go={schedGo} />}

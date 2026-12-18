@@ -50,7 +50,7 @@ export default function Export({today}) {
       <label className="small" style={{display: 'block'}}>기간
         <div className="row">
           <input type="month" value={month} disabled={all} max={today.slice(0, 7)} onChange={e => setMonth(e.target.value)} />
-          <label className="small" style={{whiteSpace: 'nowrap', margin: 0}}><input type="checkbox" style={{width: 'auto'}} checked={all} onChange={e => setAll(e.target.checked)} /> 전체</label>
+          <label className="check" style={{whiteSpace: 'nowrap', margin: 0}}><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} />전체</label>
         </div>
       </label>
       <div className="dash" style={{margin: '8px 0'}}>

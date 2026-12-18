@@ -1,4 +1,6 @@
 import {useCallback, useEffect, useState} from 'react';
+import Empty from './Empty';
+import MonthNav from './MonthNav';
 import {call} from '../api';
 import {useBack} from '../back';
 import {useWait} from '../Wait';
@@ -147,11 +149,7 @@ export default function Schedule({today, go}) {
 
   return (
     <div id="schedule">
-      <div className="row monthnav">
-        <button type="button" className="sm" onClick={() => setMonth(shift(month, -1))}>◀</button>
-        <b style={{flex: 1, textAlign: 'center'}}>{y}년 {mo}월</b>
-        <button type="button" className="sm" onClick={() => setMonth(shift(month, 1))}>▶</button>
-      </div>
+      <MonthNav label={`${y}년 ${mo}월`} onPrev={() => setMonth(shift(month, -1))} onNext={() => setMonth(shift(month, 1))} />
 
       <div className="chips" style={{margin: '0 0 8px'}}><Chip on={mineOnly} color="#2563eb" onClick={() => setMineOnly(v => !v)}>내 일정만 보기</Chip></div>
       <div className="box calbox">
@@ -176,7 +174,7 @@ export default function Schedule({today, go}) {
         <b>{dayLabel(sel)}</b>{holi.has(sel) && <span className="small"> · {holi.get(sel)}</span>}
       </div>
       {selEvents.length === 0
-        ? <div className="box small" style={{textAlign: 'center'}}>이 날은 일정이 없어요.</div>
+        ? <Empty>이 날은 일정이 없어요.</Empty>
         : selEvents.map(e => <EventCard key={e.id} e={e} onEdit={edit} />)}
 
       {s && s.upcoming.length > 0 && (

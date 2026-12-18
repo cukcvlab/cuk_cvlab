@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {won, total} from '../format';
+import Empty from './Empty';
 
 // 납부: 미납·확인 중·완료를 한 표에 날짜순으로 보여주고, 미납 행만 고를 수 있습니다.
 export default function Pay({data, picked, setPicked, onSend}) {
@@ -21,8 +22,12 @@ export default function Pay({data, picked, setPicked, onSend}) {
   const {account, link} = data.payInfo;
   return (
     <div id="pay">
-      <p id="due">{`미납 ${won(total(data.unpaid))} · 확인 중 ${won(total(data.pending))} · 완료 ${won(total(done))}`}</p>
-      <p id="waiting">{items.length ? '' : '납부할 지각비가 없습니다.'}</p>
+      <div id="due" className="stats">
+        <div>미납<b className="bad">{won(total(data.unpaid))}</b></div>
+        <div>확인 중<b>{won(total(data.pending))}</b></div>
+        <div>완료<b className="good">{won(total(done))}</b></div>
+      </div>
+      {!items.length && <Empty>납부할 지각비가 없어요.</Empty>}
       <table id="paytable" hidden={!items.length}>
         <thead><tr><th>선택</th><th>날짜</th><th>지각비</th><th>상태</th></tr></thead>
         <tbody id="paylist">

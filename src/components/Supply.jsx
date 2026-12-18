@@ -17,7 +17,7 @@ export default function Supply({data, run}) {
         });
         if (ok) setF(empty);
       }}>
-        <h3>비품 청구</h3>
+        <h3>새 비품 요청</h3>
         <input id="item" placeholder="품목 (예: A4 용지)" required maxLength={100} value={f.item} onChange={set('item')} />
         <div className="row">
           <input id="qty" type="number" min="1" placeholder="수량" required value={f.qty} onChange={set('qty')} />

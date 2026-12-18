@@ -13,8 +13,8 @@ export default function Leave({data, run}) {
   return (
     <div id="leave" className="box">
       <div className="row" style={{justifyContent: 'space-between', alignItems: 'center'}}>
-        <h3 style={{margin: 0}}>지각비 면제 신청</h3>
-        <button type="button" className="sm" onClick={() => setOpen(o => !o)}>{open ? '닫기' : '신청하기'}</button>
+        <h3 style={{margin: 0}}>신청 내역</h3>
+        <button type="button" className="sm" onClick={() => setOpen(o => !o)}>{open ? '닫기' : '+ 새 신청'}</button>
       </div>
       {open && (
         <form onSubmit={async e => {
@@ -32,7 +32,7 @@ export default function Leave({data, run}) {
           <p className="small">관리자가 승인하면 그 기간의 지각비가 면제돼요. 2주 이내 과거 날짜부터 신청할 수 있어요.</p>
         </form>
       )}
-      {list.length === 0 && !open && <p className="small">신청 내역이 없어요.</p>}
+      {list.length === 0 && !open && <p className="small" style={{textAlign: 'center'}}>신청 내역이 없어요.</p>}
       {list.map(l => (
         <div key={l.id} className={'leaverow ' + (STATUS_CLASS[l.status] || '')}>
           <div>

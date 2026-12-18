@@ -1,5 +1,8 @@
 import {useCallback, useEffect, useState} from 'react';
 import {useBack} from '../back';
+import Icon from './Icons';
+import PageTitle from './PageTitle';
+import Empty from './Empty';
 import {call} from '../api';
 import {position} from '../geo';
 import {won} from '../format';
@@ -50,8 +53,8 @@ function LeaveRow({l, act}) {
         <>
           <input placeholder="메모 (선택)" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
           <div className="row">
-            <button type="button" className="ok" onClick={() => act('승인 중…', 'admin_leave', {id: l.id, status: '승인', note})}>승인</button>
-            <button type="button" className="no" onClick={() => act('반려 중…', 'admin_leave', {id: l.id, status: '반려', note})}>반려</button>
+            <button type="button" className="sm ok" onClick={() => act('승인 중…', 'admin_leave', {id: l.id, status: '승인', note})}>승인</button>
+            <button type="button" className="sm no" onClick={() => act('반려 중…', 'admin_leave', {id: l.id, status: '반려', note})}>반려</button>
           </div>
         </>
       )}
@@ -120,50 +123,44 @@ export default function Admin({onChanged, go, today}) {
   const supWait = a.supplies.filter(x => x.status === '요청' || x.status === '승인').length;
   const leaveWait = leaves.filter(x => x.status === '요청').length;
   const TILES = [
-    ['stats', '📊', '통계', '그래프 · 지출 · 지각', 0],
-    ['pay', '💰', '납부 확인', payWait ? `대기 ${payWait}건` : '대기 없음', payWait],
-    ['supply', '📦', '비품 처리', supWait ? `대기 ${supWait}건` : '대기 없음', supWait],
-    ['leave', '📝', '면제 신청', leaveWait ? `대기 ${leaveWait}건` : '대기 없음', leaveWait],
-    ['export', '📥', '내보내기', 'CSV · 백업', 0],
-    ['record', '✏️', '기록 수정', '면제 · 납부 처리', 0],
-    ['member', '👥', '구성원', `${a.members.length}명`, 0],
-    ['setting', '⚙️', '설정', '위치 · 지각비 · 계좌', 0],
-    ['holiday', '📅', '공휴일', `${a.holidays.length}일 등록`, 0]
+    ['stats', 'chart', '통계', '그래프 · 지출 · 지각', 0],
+    ['pay', 'pay', '납부 확인', payWait ? `대기 ${payWait}건` : '대기 없음', payWait],
+    ['supply', 'box', '비품 처리', supWait ? `대기 ${supWait}건` : '대기 없음', supWait],
+    ['leave', 'leave', '면제 신청', leaveWait ? `대기 ${leaveWait}건` : '대기 없음', leaveWait],
+    ['export', 'download', '내보내기', 'CSV · 백업', 0],
+    ['record', 'edit', '기록 수정', '면제 · 납부 처리', 0],
+    ['member', 'users', '구성원', `${a.members.length}명`, 0],
+    ['setting', 'admin', '설정', '위치 · 지각비 · 계좌', 0],
+    ['holiday', 'calendar', '공휴일', `${a.holidays.length}일 등록`, 0]
   ];
   const cur = TILES.find(t => t[0] === sec);
 
   return (
     <div id="admin">
+      <PageTitle onBack={cur ? () => setSec('') : null}>{cur ? cur[2] : '관리'}</PageTitle>
       {!cur && (
         <div className="dash">
           {TILES.map(([key, icon, title, sub, n]) => (
             <button key={key} type="button" className="tile" onClick={() => setSec(key)}>
               {n > 0 && <span className="dot">{n}</span>}
-              <span className="ico">{icon}</span>
+              <span className="ico"><Icon name={icon} size={26} /></span>
               <b>{title}</b>
               <span className="small">{sub}</span>
             </button>
           ))}
         </div>
       )}
-      {cur && (
-        <div className="subhead">
-          <button type="button" className="sm" onClick={() => setSec('')}>← 대시보드</button>
-          <h3>{cur[2]}</h3>
-        </div>
-      )}
-
       {sec === 'stats' && <Stats />}
       {sec === 'leave' && (
         <div>
-          {leaves.length === 0 && <p className="small">면제 신청이 없어요.</p>}
+          {leaves.length === 0 && <Empty>면제 신청이 없어요.</Empty>}
           {leaves.map(l => <LeaveRow key={l.id + l.status} l={l} act={act} />)}
         </div>
       )}
       {sec === 'export' && <Export today={today} />}
       {sec === 'pay' && (
       <div className="box">
-        {a.requests.length === 0 && <p className="small">납부 요청이 없습니다.</p>}
+        {a.requests.length === 0 && <Empty>납부 요청이 없어요.</Empty>}
         {a.requests.map(r => (
           <div key={r.id} className="row" style={{justifyContent: 'space-between'}}>
             <span className="small" style={{flex: 1}}><b>{r.name}</b> <span className="small">({r.email})</span> {won(r.amount)} · {r.days.join(', ')}<br />{r.at}{r.confirmed ? ' · 확인됨' : ''}</span>
@@ -179,7 +176,7 @@ export default function Admin({onChanged, go, today}) {
       )}
       {sec === 'supply' && (
         <div>
-      {a.supplies.length === 0 && <p className="small">청구된 비품이 없습니다.</p>}
+      {a.supplies.length === 0 && <Empty>청구된 비품이 없어요.</Empty>}
       {a.supplies.map(s => <SupplyRow key={s.id + s.status} s={s} act={act} />)}
         </div>
       )}

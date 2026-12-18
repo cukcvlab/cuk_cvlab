@@ -79,10 +79,10 @@ tr.late td{background:#fff3f3}tr.paid td{background:#effaf2}
 /* 관리 대시보드 */
 .dash{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;margin:0;padding:20px 6px;border-radius:var(--r);background:#fff;box-shadow:var(--shadow);color:var(--text);font-size:16px}
-.tile .ico{font-size:30px}.tile b{font-size:16px}.tile .small{font-size:13px}
+.tile .ico{display:grid;place-items:center;width:52px;height:52px;margin-bottom:6px;border-radius:16px;background:var(--soft);color:var(--primary)}.tile b{font-size:16px}.tile .small{font-size:13px}
 .tile .dot{position:absolute;top:10px;right:12px;min-width:22px;height:22px;line-height:22px;padding:0 6px;border-radius:999px;background:var(--danger);color:#fff;font-size:12px;font-weight:700}
 .subhead{display:flex;align-items:center;gap:10px;margin:8px 0}.subhead h3{margin:0;font-size:20px;font-weight:800}.subhead .sm{margin:0;background:#fff;box-shadow:var(--shadow)}
-.monthnav{margin:4px 0}.monthnav .sm{width:44px;margin:0;background:#fff;box-shadow:var(--shadow)}
+.monthnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 10px}.monthnav b{flex:1;text-align:center;font-size:17px}.monthnav .iconbtn:first-child svg{transform:rotate(180deg)}.monthnav .iconbtn:disabled{opacity:.35;box-shadow:none}
 .split{display:flex;height:16px;margin:8px 0;overflow:hidden;border-radius:8px;background:#e5e9f0}.split i{display:block}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--sub)}.legend i{display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:3px}
 .catbar{margin:8px 0}.bar{height:8px;overflow:hidden;border-radius:4px;background:#e5e9f0}.bar i{display:block;height:100%;border-radius:4px;background:var(--warn)}
@@ -158,3 +158,11 @@ label.check{display:flex;align-items:center;gap:10px;margin:8px 2px;font-weight:
 .minetag{margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--primary-d);font-size:11px;font-weight:700}
 
 .toast{position:fixed;z-index:30;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:12px 20px;border-radius:999px;background:#191f28e6;color:#fff;font-size:14px;font-weight:600;white-space:nowrap;animation:fade .15s ease}
+
+/* 공통: 비어 있을 때 / 상태 색 / 승인·반려 버튼 */
+.empty{margin:10px 0;padding:28px 16px;border-radius:var(--r);background:#fff;box-shadow:var(--shadow);color:var(--sub);font-size:15px;text-align:center}
+.bad{color:var(--danger)!important}.good{color:var(--ok)!important}
+#due{margin:6px 0 12px}#due div{font-size:13px}
+button.ok{background:var(--primary);color:#fff}button.no{background:#fdecec;color:var(--danger)}
+.sm{border-radius:12px}
+.box .empty{margin:0;padding:18px 8px;box-shadow:none;background:none}

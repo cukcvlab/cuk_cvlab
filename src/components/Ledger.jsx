@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import MonthNav from './MonthNav';
 import {call, receiptUrl, uploadReceipt} from '../api';
 import {useBack} from '../back';
 import {won} from '../format';
@@ -58,11 +59,7 @@ export default function Ledger({data}) {
 
   return (
     <div id="ledger">
-      <div className="row monthnav">
-        <button type="button" className="sm" onClick={() => setMonth(shift(s.month, -1))}>◀</button>
-        <b style={{flex: 1, textAlign: 'center'}}>{s.month.replace('-', '년 ')}월</b>
-        <button type="button" className="sm" disabled={s.month >= now} onClick={() => setMonth(shift(s.month, 1))}>▶</button>
-      </div>
+      <MonthNav label={`${s.month.replace('-', '년 ')}월`} onPrev={() => setMonth(shift(s.month, -1))} onNext={() => setMonth(shift(s.month, 1))} nextDisabled={s.month >= now} />
 
       <div className="kpis">
         {s.balances.map(b => (

@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import MonthNav from './MonthNav';
 import {call} from '../api';
 import {won} from '../format';
 import {useWait} from '../Wait';
@@ -62,11 +63,7 @@ export default function Stats() {
 
   return (
     <div id="stats">
-      <div className="row monthnav">
-        <button type="button" className="sm" onClick={() => setMonth(shift(s.month, -1))}>◀</button>
-        <b style={{flex: 1, textAlign: 'center'}}>{s.month.replace('-', '년 ')}월</b>
-        <button type="button" className="sm" disabled={s.month >= thisMonth} onClick={() => setMonth(shift(s.month, 1))}>▶</button>
-      </div>
+      <MonthNav label={`${s.month.replace('-', '년 ')}월`} onPrev={() => setMonth(shift(s.month, -1))} onNext={() => setMonth(shift(s.month, 1))} nextDisabled={s.month >= thisMonth} />
 
       <div className="box">
         <h3>오늘 출석</h3>
