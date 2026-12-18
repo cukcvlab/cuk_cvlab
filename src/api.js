@@ -129,3 +129,45 @@ export async function call(op, body = {}, retry = true) {
   }
   return data;
 }
+
+/* ── 영수증 사진 (Supabase Storage, 비공개 저장소 'receipts') ───────────── */
+const STORAGE = SUPABASE_URL + '/storage/v1';
+
+// 휴대폰 사진은 용량이 커서 긴 변 1600px 이하 JPEG 으로 줄여서 올립니다.
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k);
+  c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('사진을 처리하지 못했어요.'))), 'image/jpeg', 0.82));
+}
+
+export async function uploadReceipt(file) {
+  await refreshIfNeeded();
+  let blob;
+  try { blob = await shrink(file); } catch { throw new Error('사진 파일을 읽지 못했어요. 이미지 파일인지 확인해 주세요.'); }
+  const path = `${new Date().getFullYear()}/${crypto.randomUUID()}.jpg`;
+  const res = await fetch(`${STORAGE}/object/receipts/${path}`, {
+    method: 'POST',
+    headers: {apikey: SUPABASE_KEY, Authorization: 'Bearer ' + getSession()?.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'false'},
+    body: blob
+  });
+  if (!res.ok) {
+    let data = null;
+    try { data = await res.json(); } catch {}
+    throw new Error(`영수증을 올리지 못했어요. (${data?.message || res.status})\n관리자 권한과 저장소 설정을 확인해 주세요.`);
+  }
+  return path;
+}
+
+// 비공개 저장소의 사진은 로그인 토큰으로 받아 와서 화면에 보여 줍니다.
+export async function receiptUrl(path) {
+  await refreshIfNeeded();
+  const res = await fetch(`${STORAGE}/object/authenticated/receipts/${path}`, {
+    headers: {apikey: SUPABASE_KEY, Authorization: 'Bearer ' + getSession()?.access_token}
+  });
+  if (!res.ok) throw new Error('영수증을 불러오지 못했어요.');
+  return URL.createObjectURL(await res.blob());
+}

@@ -11,8 +11,10 @@ import Board from './components/Board';
 import Supply from './components/Supply';
 import Admin from './components/Admin';
 import Notices from './components/Notices';
+import Leave from './components/Leave';
+import Ledger from './components/Ledger';
 
-const TABS = [['records', '출석 내역', 'tabRecords'], ['pay', '납부', 'tabPay'], ['board', '출석현황', 'tabBoard'], ['supply', '비품', 'tabSupply'], ['admin', '관리', 'tabAdmin']];
+const TABS = [['records', '내 기록', 'tabRecords'], ['pay', '납부', 'tabPay'], ['board', '현황', 'tabBoard'], ['supply', '비품', 'tabSupply'], ['ledger', '장부', 'tabLedger'], ['admin', '관리', 'tabAdmin']];
 const tabOf = hash => (TABS.some(t => t[0] === hash) ? hash : 'records');
 const authEvent = consumeAuthHash();  // 메일 링크(#access_token=...)로 들어왔다면 로그인 정보를 받아 둠
 const cached = lastView();
@@ -218,7 +220,7 @@ export default function App() {
     setSeenState(next);
   }, []);
   useEffect(() => {  // 처음 쓰는 브라우저에서는 지난 일을 알림으로 띄우지 않고 현재 상태만 기록합니다.
-    if (data?.supplies && seen === null) markSeen(data.supplies);
+    if (data?.supplies && seen === null) markSeen([...data.supplies, ...(data.leaves || []).map(l => ({id: 'L' + l.id, status: l.status}))]);
   }, [data, seen, markSeen]);
   const notices = useMemo(() => {
     if (!data || !seen) return [];
@@ -230,6 +232,13 @@ export default function App() {
       onOpen: () => { markSeen([x]); setTab('supply'); },
       onDismiss: () => markSeen([x])
     }));
+    (data.leaves || []).filter(l => (l.status === '승인' || l.status === '반려') && seen['L' + l.id] !== l.status).forEach(l => out.push({
+      key: 'l' + l.id + l.status,
+      text: `면제 신청(${l.from === l.to ? l.from.slice(5) : l.from.slice(5) + '~' + l.to.slice(5)})이 ${l.status === '승인' ? '승인됐어요' : '반려됐어요'}${l.status === '반려' && l.note ? ` (${l.note})` : ''}`,
+      onOpen: () => { markSeen([{id: 'L' + l.id, status: l.status}]); setTab('records'); },
+      onDismiss: () => markSeen([{id: 'L' + l.id, status: l.status}])
+    }));
+    if (data.admin && data.todo?.leave > 0) out.push({key: 'tl', text: `처리할 면제 신청 ${data.todo.leave}건`, onOpen: () => { setAdminGo(g => ({sec: 'leave', n: g.n + 1})); setTab('admin'); }});
     if (data.admin && data.todo?.supply > 0) out.push({key: 'ts', text: `처리할 비품 요청 ${data.todo.supply}건`, onOpen: () => { setAdminGo(g => ({sec: 'supply', n: g.n + 1})); setTab('admin'); }});
     if (data.admin && data.todo?.pay > 0) out.push({key: 'tp', text: `납부 확인 대기 ${data.todo.pay}건`, onOpen: () => { setAdminGo(g => ({sec: 'pay', n: g.n + 1})); setTab('admin'); }});
     return out;
@@ -264,11 +273,12 @@ export default function App() {
               <button key={id} type="button" role="tab" id={tid} aria-selected={shown === id} onClick={() => { setAdminGo({sec: '', n: 0}); setTab(id); }}>{text}</button>
             ))}
           </div>
-          {shown === 'records' && <Records data={data} month={month || chooseMonth(data, '')} onMonth={changeMonth} />}
+          {shown === 'records' && <><Records data={data} month={month || chooseMonth(data, '')} onMonth={changeMonth} /><Leave data={data} run={run} /></>}
           {shown === 'pay' && <Pay data={data} picked={picks} setPicked={setPicked} onSend={send} />}
           {shown === 'board' && data.board && <Board data={data} month={boardMonth} list={boardList} onMonth={showBoardMonth} />}
           {shown === 'supply' && <Supply data={data} run={run} />}
-          {shown === 'admin' && <Admin go={adminGo} onChanged={() => load(true)} />}
+          {shown === 'ledger' && <Ledger data={data} />}
+          {shown === 'admin' && <Admin go={adminGo} today={data.today} onChanged={() => load(true)} />}
           <button id="out" onClick={logout}>로그아웃</button>
         </section>
       )}

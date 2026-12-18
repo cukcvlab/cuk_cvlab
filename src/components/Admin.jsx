@@ -4,9 +4,11 @@ import {position} from '../geo';
 import {won} from '../format';
 import {useWait} from '../Wait';
 import Stats from './Stats';
+import Export from './Export';
 
 const SETTINGS = [
   ['pay_account', '납부 계좌 안내'], ['pay_link', '납부 링크'], ['fee_per_min', '분당 지각비(원)'],
+  ['ledger_accounts', '장부 계정 (쉼표로 구분)'], ['ledger_categories', '장부 항목 (쉼표로 구분)'],
   ['signup_domain', '가입 허용 이메일 도메인 (비우면 제한 없음)'], ['lab_lat', '연구실 위도'], ['lab_lng', '연구실 경도'], ['lab_radius', '출석 인정 반경(m)']
 ];
 
@@ -31,8 +33,34 @@ function SupplyRow({s, act}) {
   );
 }
 
-export default function Admin({onChanged, go}) {
+
+// 면제 신청 한 건 처리
+function LeaveRow({l, act}) {
+  const [note, setNote] = useState('');
+  return (
+    <div className="box">
+      <div className="row" style={{justifyContent: 'space-between'}}>
+        <b>{l.name}</b><span className="badge">{l.status}</span>
+      </div>
+      <div className="small">{l.kind} · {l.from === l.to ? l.from : `${l.from} ~ ${l.to}`}</div>
+      {l.reason && <div className="small">{l.reason}</div>}
+      {l.note && <div className="small">메모: {l.note}</div>}
+      {l.status === '요청' && (
+        <>
+          <input placeholder="메모 (선택)" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
+          <div className="row">
+            <button type="button" className="ok" onClick={() => act('승인 중…', 'admin_leave', {id: l.id, status: '승인', note})}>승인</button>
+            <button type="button" className="no" onClick={() => act('반려 중…', 'admin_leave', {id: l.id, status: '반려', note})}>반려</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function Admin({onChanged, go, today}) {
   const wait = useWait();
+  const [leaves, setLeaves] = useState([]);
   const [a, setA] = useState(null);
   const [form, setForm] = useState({});
   const [fix, setFix] = useState({uid: '', day: '', action: 'waive'});
@@ -41,7 +69,8 @@ export default function Admin({onChanged, go}) {
   useEffect(() => { if (go?.sec) setSec(go.sec); }, [go]);  // 알림에서 눌러 들어온 항목을 바로 엽니다.
 
   const refresh = useCallback(async () => {
-    const s = await call('admin_state');
+    const [s, lv] = await Promise.all([call('admin_state'), call('admin_leaves')]);
+    setLeaves(lv);
     setA(s);
     setForm(f => (Object.keys(f).length ? f : s.settings));
     setFix(f => ({...f, uid: f.uid || s.members[0]?.uid || ''}));
@@ -87,10 +116,13 @@ export default function Admin({onChanged, go}) {
 
   const payWait = a.requests.filter(r => !r.confirmed).length;
   const supWait = a.supplies.filter(x => x.status === '요청' || x.status === '승인').length;
+  const leaveWait = leaves.filter(x => x.status === '요청').length;
   const TILES = [
     ['stats', '📊', '통계', '그래프 · 지출 · 지각', 0],
     ['pay', '💰', '납부 확인', payWait ? `대기 ${payWait}건` : '대기 없음', payWait],
     ['supply', '📦', '비품 처리', supWait ? `대기 ${supWait}건` : '대기 없음', supWait],
+    ['leave', '📝', '면제 신청', leaveWait ? `대기 ${leaveWait}건` : '대기 없음', leaveWait],
+    ['export', '📥', '내보내기', 'CSV · 백업', 0],
     ['record', '✏️', '기록 수정', '면제 · 납부 처리', 0],
     ['member', '👥', '구성원', `${a.members.length}명`, 0],
     ['setting', '⚙️', '설정', '위치 · 지각비 · 계좌', 0],
@@ -120,6 +152,13 @@ export default function Admin({onChanged, go}) {
       )}
 
       {sec === 'stats' && <Stats />}
+      {sec === 'leave' && (
+        <div>
+          {leaves.length === 0 && <p className="small">면제 신청이 없어요.</p>}
+          {leaves.map(l => <LeaveRow key={l.id + l.status} l={l} act={act} />)}
+        </div>
+      )}
+      {sec === 'export' && <Export today={today} />}
       {sec === 'pay' && (
       <div className="box">
         {a.requests.length === 0 && <p className="small">납부 요청이 없습니다.</p>}
