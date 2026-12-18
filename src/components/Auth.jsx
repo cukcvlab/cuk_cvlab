@@ -9,7 +9,7 @@ export function LoginForm({onLogin, onJoin, onForgot}) {
       e.preventDefault();
       if (await onLogin(email.trim(), password)) setPassword('');
     }}>
-      <input id="email" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" placeholder="학교 이메일 (@catholic.ac.kr은 생략 가능)" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} />
+      <input id="email" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" placeholder="학교 이메일 (아이디만 써도 돼요)" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} />
       <input id="password" type="password" placeholder="비밀번호" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} />
       <button className="primary">로그인</button>
       <button type="button" id="toJoin" className="link" onClick={onJoin}>가입하기</button>

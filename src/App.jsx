@@ -2,7 +2,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {call, signIn, signUp, signOut, sendRecovery, setNewPassword, consumeAuthHash} from './api';
 import {position} from './geo';
 import {getSeen, getSession, lastView, saveView, setSeen} from './session';
-import {chooseMonth, homeOf, todayText, won} from './format';
+import {chooseMonth, homeOf, todayText, total, won} from './format';
 import {useWait} from './Wait';
 import {LoginForm, JoinForm, SentNotice, ForgotForm, NewPasswordForm} from './components/Auth';
 import Records from './components/Records';
@@ -11,10 +11,12 @@ import Board from './components/Board';
 import Supply from './components/Supply';
 import Admin from './components/Admin';
 import Notices from './components/Notices';
+import Icon, {Logo} from './components/Icons';
 import Leave from './components/Leave';
 import Ledger from './components/Ledger';
 
-const TABS = [['records', '내 기록', 'tabRecords'], ['pay', '납부', 'tabPay'], ['board', '현황', 'tabBoard'], ['supply', '비품', 'tabSupply'], ['ledger', '장부', 'tabLedger'], ['admin', '관리', 'tabAdmin']];
+const TABS = [['records', '홈', 'tabRecords', 'home'], ['pay', '납부', 'tabPay', 'pay'], ['board', '현황', 'tabBoard', 'users'], ['supply', '신청', 'tabSupply', 'request'], ['ledger', '장부', 'tabLedger', 'ledger'], ['admin', '관리', 'tabAdmin', 'admin']];
+const TITLES = {pay: '납부', board: '출석 현황', supply: '신청', ledger: '연구실 장부', admin: '관리'};
 const tabOf = hash => (TABS.some(t => t[0] === hash) ? hash : 'records');
 const authEvent = consumeAuthHash();  // 메일 링크(#access_token=...)로 들어왔다면 로그인 정보를 받아 둠
 const cached = lastView();
@@ -37,6 +39,8 @@ export default function App() {
   const [clock, setClock] = useState(clockText());
   const [seen, setSeenState] = useState(getSeen);
   const [bell, setBell] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [reqSub, setReqSub] = useState('supply');  // 신청 탭: 비품 청구 / 면제 신청
   const [adminGo, setAdminGo] = useState({sec: '', n: 0});  // 알림에서 관리 탭의 특정 항목으로 바로 이동
   const busy = useRef(false);
   const year = useRef('');  // 화면에서 보고 있는 연도 (빈 값이면 올해)
@@ -229,13 +233,13 @@ export default function App() {
     (data.supplies || []).filter(x => verb[x.status] && seen[x.id] !== x.status).forEach(x => out.push({
       key: 's' + x.id + x.status,
       text: `비품 '${x.item}' ${verb[x.status]}${x.status === '반려' && x.note ? ` (${x.note})` : ''}`,
-      onOpen: () => { markSeen([x]); setTab('supply'); },
+      onOpen: () => { markSeen([x]); setReqSub('supply'); setTab('supply'); },
       onDismiss: () => markSeen([x])
     }));
     (data.leaves || []).filter(l => (l.status === '승인' || l.status === '반려') && seen['L' + l.id] !== l.status).forEach(l => out.push({
       key: 'l' + l.id + l.status,
       text: `면제 신청(${l.from === l.to ? l.from.slice(5) : l.from.slice(5) + '~' + l.to.slice(5)})이 ${l.status === '승인' ? '승인됐어요' : '반려됐어요'}${l.status === '반려' && l.note ? ` (${l.note})` : ''}`,
-      onOpen: () => { markSeen([{id: 'L' + l.id, status: l.status}]); setTab('records'); },
+      onOpen: () => { markSeen([{id: 'L' + l.id, status: l.status}]); setReqSub('leave'); setTab('supply'); },
       onDismiss: () => markSeen([{id: 'L' + l.id, status: l.status}])
     }));
     if (data.admin && data.todo?.leave > 0) out.push({key: 'tl', text: `처리할 면제 신청 ${data.todo.leave}건`, onOpen: () => { setAdminGo(g => ({sec: 'leave', n: g.n + 1})); setTab('admin'); }});
@@ -250,37 +254,85 @@ export default function App() {
   const shown = tab === 'admin' && !data?.admin ? 'records' : tab;  // 관리자가 아니면 관리 탭을 보여주지 않음
   const picks = data ? new Set([...picked].filter(d => data.unpaid.some(r => r.day === d))) : picked;
 
+  const dateLabel = data ? new Date(data.today + 'T00:00:00').toLocaleDateString('ko-KR', {month: 'long', day: 'numeric', weekday: 'long'}) : '';
+  const openTab = id => { setAdminGo({sec: '', n: 0}); setBell(false); setMenu(false); setTab(id); window.scrollTo(0, 0); };
+  const mainScreen = screen === 'main' && data;
+
   return (
     <>
-      <h2>CUK CVLab</h2>
-      <div id="clock">{clock}</div>
-      <p id="info">{screen === 'main' && data ? `${data.name} 님` + (home?.workday === false ? '\n오늘은 휴일입니다' : '') : info}</p>
-      {screen === 'main' && data && <Notices items={notices} open={bell} onToggle={() => setBell(b => !b)} />}
-      {screen === 'login' && <LoginForm onLogin={login} onJoin={() => { setScreen('join'); setInfo(''); }} onForgot={() => { setScreen('forgot'); setInfo(''); }} />}
-      {screen === 'join' && <JoinForm onJoin={join} onBack={() => { setScreen('login'); setInfo(''); }} />}
-      {screen === 'sent' && <SentNotice email={sentTo} onBack={() => setScreen('login')} />}
-      {screen === 'forgot' && <ForgotForm onSend={forgot} onBack={() => { setScreen('login'); setInfo(''); }} />}
-      {screen === 'newpw' && <NewPasswordForm onSave={newPassword} />}
-      {screen === 'main' && data && (
-        <section id="main">
-          <button id="go" disabled={goDisabled} onClick={go}>
-            {night ? '야근시간 적립' : rec ? '출석 완료' : '출석하기'}
-            {!night && rec && <small>{`${rec.at} 출석 · 지각비 ${rec.waived ? '면제' : won(rec.fee)}`}</small>}
-          </button>
-          <p id="today">{home ? todayText(home) : ''}</p>
-          <div className="tabs" role="tablist">
-            {TABS.filter(([id]) => id !== 'admin' || data.admin).map(([id, text, tid]) => (
-              <button key={id} type="button" role="tab" id={tid} aria-selected={shown === id} onClick={() => { setAdminGo({sec: '', n: 0}); setTab(id); }}>{text}</button>
+      {mainScreen ? (
+        <>
+          <header className="topbar">
+            <div className="brand"><Logo size={30} />CUK CVLab</div>
+            <div className="actions">
+              <Notices items={notices} open={bell} onToggle={() => { setMenu(false); setBell(b => !b); }} />
+              <button type="button" className="iconbtn avatar" aria-label="내 정보" onClick={() => { setBell(false); setMenu(m => !m); }}>{data.name.slice(0, 1)}</button>
+            </div>
+          </header>
+          {menu && (
+            <div className="popover" id="menu">
+              <div className="who"><b>{data.name}</b>{data.admin ? '관리자' : '구성원'}</div>
+              <button id="out" onClick={logout}>로그아웃</button>
+            </div>
+          )}
+          <section id="main">
+            {shown === 'records' && (
+              <>
+                <div className="hero">
+                  <div className="date">{dateLabel}</div>
+                  <p id="info">{`${data.name} 님` + (home?.workday === false ? ' · 오늘은 휴일이에요' : '')}</p>
+                  <div id="clock">{clock}</div>
+                  <p id="today">{home ? todayText(home) : ''}</p>
+                  <button id="go" disabled={goDisabled} onClick={go}>
+                    {night ? '야근시간 적립' : rec ? '출석 완료' : '출석하기'}
+                    {!night && rec && <small>{`${rec.at} 출석 · 지각비 ${rec.waived ? '면제' : won(rec.fee)}`}</small>}
+                  </button>
+                </div>
+                {data.unpaid.length > 0 && (
+                  <button type="button" className="banner" onClick={() => openTab('pay')}>
+                    <div>납부할 지각비 <b>{won(total(data.unpaid))}</b><span>{data.unpaid.length}건 · 눌러서 납부하기</span></div>
+                    <Icon name="chevron" />
+                  </button>
+                )}
+                <Records data={data} month={month || chooseMonth(data, '')} onMonth={changeMonth} />
+              </>
+            )}
+            {shown !== 'records' && <h1 className="pagetitle">{TITLES[shown]}</h1>}
+            {shown === 'pay' && <Pay data={data} picked={picks} setPicked={setPicked} onSend={send} />}
+            {shown === 'board' && data.board && <Board data={data} month={boardMonth} list={boardList} onMonth={showBoardMonth} />}
+            {shown === 'supply' && (
+              <>
+                <div className="tabs" role="tablist">
+                  {[['supply', '비품 청구', 'subSupply'], ['leave', '면제 신청', 'subLeave']].map(([id, text, tid]) => (
+                    <button key={id} type="button" role="tab" id={tid} aria-selected={reqSub === id} onClick={() => setReqSub(id)}>{text}</button>
+                  ))}
+                </div>
+                {reqSub === 'supply' ? <Supply data={data} run={run} /> : <Leave data={data} run={run} />}
+              </>
+            )}
+            {shown === 'ledger' && <Ledger data={data} />}
+            {shown === 'admin' && <Admin go={adminGo} today={data.today} onChanged={() => load(true)} />}
+          </section>
+          <nav className="bottombar" role="tablist">
+            {TABS.filter(([id]) => id !== 'admin' || data.admin).map(([id, text, tid, icon]) => (
+              <button key={id} type="button" role="tab" id={tid} aria-selected={shown === id} onClick={() => openTab(id)}>
+                <Icon name={icon} size={24} />{text}
+              </button>
             ))}
+          </nav>
+        </>
+      ) : (
+        <>
+          <div className="authbrand"><Logo size={64} /><h2>CUK CVLab</h2><p>가톨릭대학교 Computer Vision 연구실</p></div>
+          <p id="info" className="authinfo">{info}</p>
+          <div className="authcard">
+            {screen === 'login' && <LoginForm onLogin={login} onJoin={() => { setScreen('join'); setInfo(''); }} onForgot={() => { setScreen('forgot'); setInfo(''); }} />}
+            {screen === 'join' && <JoinForm onJoin={join} onBack={() => { setScreen('login'); setInfo(''); }} />}
+            {screen === 'sent' && <SentNotice email={sentTo} onBack={() => setScreen('login')} />}
+            {screen === 'forgot' && <ForgotForm onSend={forgot} onBack={() => { setScreen('login'); setInfo(''); }} />}
+            {screen === 'newpw' && <NewPasswordForm onSave={newPassword} />}
           </div>
-          {shown === 'records' && <><Records data={data} month={month || chooseMonth(data, '')} onMonth={changeMonth} /><Leave data={data} run={run} /></>}
-          {shown === 'pay' && <Pay data={data} picked={picks} setPicked={setPicked} onSend={send} />}
-          {shown === 'board' && data.board && <Board data={data} month={boardMonth} list={boardList} onMonth={showBoardMonth} />}
-          {shown === 'supply' && <Supply data={data} run={run} />}
-          {shown === 'ledger' && <Ledger data={data} />}
-          {shown === 'admin' && <Admin go={adminGo} today={data.today} onChanged={() => load(true)} />}
-          <button id="out" onClick={logout}>로그아웃</button>
-        </section>
+        </>
       )}
     </>
   );
