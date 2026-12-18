@@ -15,8 +15,8 @@ import Icon, {Logo} from './components/Icons';
 import Leave from './components/Leave';
 import Ledger from './components/Ledger';
 
-const TABS = [['records', '홈', 'tabRecords', 'home'], ['pay', '납부', 'tabPay', 'pay'], ['board', '현황', 'tabBoard', 'users'], ['supply', '신청', 'tabSupply', 'request'], ['ledger', '장부', 'tabLedger', 'ledger'], ['admin', '관리', 'tabAdmin', 'admin']];
-const TITLES = {pay: '납부', board: '출석 현황', supply: '신청', ledger: '연구실 장부', admin: '관리'};
+const TABS = [['records', '홈', 'tabRecords', 'home'], ['pay', '납부', 'tabPay', 'pay'], ['board', '출석', 'tabBoard', 'users'], ['supply', '신청', 'tabSupply', 'request'], ['ledger', '장부', 'tabLedger', 'ledger'], ['admin', '관리', 'tabAdmin', 'admin']];
+const TITLES = {pay: '납부', board: '출석', supply: '신청', ledger: '연구실 장부', admin: '관리'};
 const tabOf = hash => (TABS.some(t => t[0] === hash) ? hash : 'records');
 const authEvent = consumeAuthHash();  // 메일 링크(#access_token=...)로 들어왔다면 로그인 정보를 받아 둠
 const cached = lastView();
