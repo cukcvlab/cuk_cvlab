@@ -7,6 +7,8 @@ import {useWait} from '../Wait';
 
 export const KINDS = ['세미나', '학회', '마감', '회의', '회식', '기타'];
 export const KIND_COLOR = {세미나: '#2563eb', 학회: '#7c3aed', 마감: '#e5484d', 회의: '#16a34a', 회식: '#f59e0b', 기타: '#94a3b8'};
+export const PALETTE = [['#94a3b8', '회색'], ['#ec4899', '핑크'], ['#f97316', '주황'], ['#84cc16', '라임'], ['#14b8a6', '청록'], ['#0ea5e9', '하늘'], ['#6366f1', '남색'], ['#a16207', '갈색']];
+export const evColor = e => (e.kind === '기타' && e.color ? e.color : KIND_COLOR[e.kind]);
 export const REMIND = [['day_before', '하루 전'], ['same_day', '당일']];
 export const leadText = m => (m % 60 === 0 ? `${m / 60}시간` : `${m}분`);
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
@@ -31,6 +33,38 @@ function Chip({on, color, children, ...p}) {
   );
 }
 
+function Switch({on, onChange, id, children}) {
+  return (
+    <div className="togrow"><span>{children}</span><button type="button" id={id} role="switch" aria-checked={on} className={'switch' + (on ? ' on' : '')} onClick={() => onChange(!on)} /></div>
+  );
+}
+
+function Seg({value, opts, onChange, id}) {
+  return <div className="seg" id={id}>{opts.map(([k, t]) => <button key={k} type="button" className={value === k ? 'on' : ''} aria-pressed={value === k} onClick={() => onChange(k)}>{t}</button>)}</div>;
+}
+
+function Stepper({label, value, min, max, onChange, unit, id}) {
+  const v = Number(value) || min;
+  return (
+    <div className="step" id={id}>
+      <span>{label}</span>
+      <div><button type="button" aria-label="줄이기" disabled={v <= min} onClick={() => onChange(v - 1)}>−</button><b>{v}{unit}</b><button type="button" aria-label="늘리기" disabled={v >= max} onClick={() => onChange(v + 1)}>+</button></div>
+    </div>
+  );
+}
+
+const UNITS = [['day', '일'], ['week', '주'], ['month', '개월'], ['year', '년']];
+const everyText = (u, n) => (n === 1 ? {day: '매일', week: '매주', month: '매월', year: '매년'}[u] : `${n}${{day: '일', week: '주', month: '개월', year: '년'}[u]}마다`);
+function repSummary(f) {
+  const n = Number(f.rEvery) || 1;
+  let t = everyText(f.rUnit, n);
+  if (f.rUnit === 'week') {
+    const ds = f.rDays.length ? [...f.rDays].sort() : [new Date(f.from + 'T00:00:00').getDay()];
+    t += ' ' + ds.map(d => WD[d]).join('·') + '요일';
+  }
+  return t + (f.rEnd === 'until' ? (f.rUntil ? `, ${dayLabel(f.rUntil)}까지` : ', 끝나는 날을 골라 주세요') : `, 총 ${Number(f.rCount) || 2}번`);
+}
+
 function EventForm({init, onClose, onSaved}) {
   const wait = useWait();
   const [f, setF] = useState(init);
@@ -46,7 +80,7 @@ function EventForm({init, onClose, onSaved}) {
     setAsk(null);
     const lead = f.useTime && f.custom ? Math.round(Number(f.num) * (f.unit === '시간' ? 60 : 1)) : null;
     const body = {id: f.id || null, title: f.title, kind: f.kind, from: f.from, to: f.to || f.from, time: f.useTime ? f.time : '', place: f.place, memo: f.memo,
-      remind: f.remind, remind_min: lead, all: f.all || f.who.length === 0 || f.who.length === people.length, attendees: f.all ? [] : f.who, scope};
+      remind: f.remind, remind_min: lead, color: f.kind === '기타' ? f.color : null, all: f.all || f.who.length === 0 || f.who.length === people.length, attendees: f.all ? [] : f.who, scope};
     if (!f.id && f.rep) {
       body.repeat = {unit: f.rUnit, every: Number(f.rEvery) || 1, ...(f.rUnit === 'week' ? {weekdays: f.rDays.length ? f.rDays : [new Date(f.from + 'T00:00:00').getDay()]} : {}),
         ...(f.rEnd === 'until' ? {until: f.rUntil} : {count: Number(f.rCount)})};
@@ -78,51 +112,58 @@ function EventForm({init, onClose, onSaved}) {
         <div className="grab" />
         <h3 style={{margin: '0 0 8px'}}>{f.id ? '일정 수정' : '일정 추가'}</h3>
         <input id="evTitle" placeholder="제목 (예: 랩 세미나)" maxLength={60} required value={f.title} onChange={set('title')} />
-        <div className="chips">{KINDS.map(k => <Chip key={k} on={f.kind === k} color={KIND_COLOR[k]} onClick={() => setF(x => ({...x, kind: k}))}>{k}</Chip>)}</div>
+        <div className="chips">{KINDS.map(k => <Chip key={k} on={f.kind === k} color={f.kind === '기타' && k === '기타' ? (f.color || KIND_COLOR[k]) : KIND_COLOR[k]} onClick={() => setF(x => ({...x, kind: k}))}>{k}</Chip>)}</div>
+        {f.kind === '기타' && (
+          <>
+            <span className="lab">색상</span>
+            <div className="swatches" id="evColors" role="radiogroup" aria-label="색상">
+              {PALETTE.map(([c, n]) => (
+                <button key={c} type="button" role="radio" aria-checked={(f.color || PALETTE[0][0]) === c} aria-label={n} className={(f.color || PALETTE[0][0]) === c ? 'on' : ''} style={{'--s': c}} onClick={() => setF(x => ({...x, color: c}))} />
+              ))}
+            </div>
+          </>
+        )}
         <div className="row">
-          <label className="grow"><span className="small">시작일</span><input type="date" required value={f.from} onChange={e => setF(x => ({...x, from: e.target.value, to: x.to < e.target.value ? e.target.value : x.to}))} /></label>
-          <label className="grow"><span className="small">종료일</span><input type="date" required min={f.from} value={f.to} onChange={set('to')} /></label>
+          <label className="grow"><span className="lab">시작일</span><input type="date" required value={f.from} onChange={e => setF(x => ({...x, from: e.target.value, to: x.to < e.target.value ? e.target.value : x.to}))} /></label>
+          <label className="grow"><span className="lab">종료일</span><input type="date" required min={f.from} value={f.to} onChange={set('to')} /></label>
         </div>
-        <label className="check"><input type="checkbox" checked={f.useTime} onChange={e => setF(x => ({...x, useTime: e.target.checked}))} />시간 지정</label>
+        <Switch id="evUseTime" on={f.useTime} onChange={v => setF(x => ({...x, useTime: v}))}>시간 지정</Switch>
         {f.useTime && <input type="time" required value={f.time} onChange={set('time')} />}
         {!f.id ? (
           <>
-            <label className="check"><input type="checkbox" id="evRep" checked={f.rep} onChange={e => setF(x => ({...x, rep: e.target.checked}))} />반복</label>
+            <Switch id="evRep" on={f.rep} onChange={v => setF(x => ({...x, rep: v}))}>반복</Switch>
             {f.rep && (
               <div className="repbox">
-                <div className="row">
-                  <span className="fixed">매</span>
-                  <input id="evEvery" type="number" inputMode="numeric" min="1" max="99" value={f.rEvery} onChange={set('rEvery')} style={{maxWidth: 80}} />
-                  <select id="evRUnit" value={f.rUnit} onChange={set('rUnit')}>
-                    <option value="day">일</option><option value="week">주</option><option value="month">개월</option><option value="year">년</option>
-                  </select>
-                  <span className="fixed">마다</span>
-                </div>
+                <div className="repsum">🔁 {repSummary(f)}</div>
+                <Seg id="evRUnit" value={f.rUnit} opts={UNITS} onChange={v => setF(x => ({...x, rUnit: v}))} />
+                <Stepper id="evEvery" label="반복 간격" value={f.rEvery} min={1} max={99} unit={{day: '일', week: '주', month: '개월', year: '년'}[f.rUnit] + '마다'} onChange={v => setF(x => ({...x, rEvery: v}))} />
                 {f.rUnit === 'week' && (
-                  <div className="chips days">
-                    {WD.map((w, i) => <Chip key={w} on={f.rDays.includes(i)} color="#2563eb" onClick={() => setF(x => ({...x, rDays: x.rDays.includes(i) ? x.rDays.filter(d => d !== i) : [...x.rDays, i]}))}>{w}</Chip>)}
-                  </div>
+                  <>
+                    <span className="lab">요일</span>
+                    <div className="chips days">
+                      {WD.map((w, i) => <Chip key={w} on={f.rDays.includes(i)} color="#2563eb" onClick={() => setF(x => ({...x, rDays: x.rDays.includes(i) ? x.rDays.filter(d => d !== i) : [...x.rDays, i]}))}>{w}</Chip>)}
+                    </div>
+                    {f.rDays.length === 0 && <p className="small" style={{margin: '0 2px'}}>고르지 않으면 시작일의 요일로 반복해요.</p>}
+                  </>
                 )}
-                <div className="chips">
-                  <Chip on={f.rEnd === 'until'} color="#2563eb" onClick={() => setF(x => ({...x, rEnd: 'until'}))}>날짜까지</Chip>
-                  <Chip on={f.rEnd === 'count'} color="#2563eb" onClick={() => setF(x => ({...x, rEnd: 'count'}))}>횟수</Chip>
-                </div>
+                <span className="lab">끝나는 시점</span>
+                <Seg id="evREnd" value={f.rEnd} opts={[['count', '횟수'], ['until', '날짜까지']]} onChange={v => setF(x => ({...x, rEnd: v}))} />
                 {f.rEnd === 'until'
                   ? <input id="evUntil" type="date" required min={f.from} value={f.rUntil} onChange={set('rUntil')} />
-                  : <div className="row"><input id="evCount" type="number" inputMode="numeric" min="2" max="100" required value={f.rCount} onChange={set('rCount')} style={{maxWidth: 100}} /><span className="fixed">번 반복 (처음 일정 포함)</span></div>}
-                <p className="small" style={{margin: '2px 2px 4px'}}>최대 100번까지 한 번에 등록돼요.</p>
+                  : <Stepper id="evCount" label="반복 횟수" value={f.rCount} min={2} max={100} unit="번" onChange={v => setF(x => ({...x, rCount: v}))} />}
+                <p className="small" style={{margin: '2px 2px 0'}}>처음 일정을 포함해 최대 100번까지 한 번에 등록돼요.</p>
               </div>
             )}
           </>
         ) : f.series && <p className="small" style={{margin: '6px 2px'}}>🔁 반복 일정이에요. 저장하거나 삭제할 때 적용 범위를 고를 수 있어요.</p>}
         <input placeholder="장소 (선택)" maxLength={60} value={f.place} onChange={set('place')} />
         <textarea placeholder="메모 (선택)" rows={3} maxLength={300} value={f.memo} onChange={set('memo')} />
-        <div className="small" style={{margin: '6px 2px 2px'}}>참여자</div>
+        <span className="lab">참여자</span>
         <div className="chips">
           <Chip on={f.all} color="#2563eb" onClick={() => setF(x => ({...x, all: true, who: []}))}>전체</Chip>
           {people.map(p => <Chip key={p.seq} on={!f.all && f.who.includes(p.seq)} color="#2563eb" onClick={() => pick(p.seq)}>{p.name}{p.me ? ' (나)' : ''}</Chip>)}
         </div>
-        <div className="small" style={{margin: '6px 2px 2px'}}>알림 (모든 구성원에게 알려요)</div>
+        <span className="lab">알림 (모든 구성원에게 알려요)</span>
         <div className="chips">
           {REMIND.map(([k, t]) => <Chip key={k} on={f.remind.includes(k)} color="#2563eb" onClick={() => toggleRemind(k)}>{t}</Chip>)}
           <Chip on={f.custom && f.useTime} color="#2563eb" disabled={!f.useTime} id="evCustom" onClick={() => setF(x => ({...x, custom: !x.custom}))}>직접 입력</Chip>
@@ -171,7 +212,7 @@ function ScopeDialog({mode, onClose, onPick}) {
 
 function EventCard({e, onEdit}) {
   return (
-    <div className="evcard" style={{'--c': KIND_COLOR[e.kind]}}>
+    <div className="evcard" style={{'--c': evColor(e)}}>
       <div className="evbar" />
       <div className="evbody">
         <div className="evtop"><span className="evkind">{e.kind}</span>{e.repeat && <span className="evrep" title="반복 일정">🔁</span>}<span className="evtime">{e.time || '종일'}</span></div>
@@ -189,6 +230,32 @@ function EventCard({e, onEdit}) {
 
 const LANES = 3;
 
+function EventSheet({e, onClose, onEdit}) {
+  useBack(true, onClose);
+  return (
+    <>
+      <div className="scrim" onClick={onClose} />
+      <div className="bsheet evsheet" role="dialog" aria-label="일정 상세" style={{'--c': evColor(e)}}>
+        <div className="grab" />
+        <div className="evtop"><span className="evkind">{e.kind}</span>{e.repeat && <span className="evrep">🔁 반복</span>}</div>
+        <h3 style={{margin: '6px 0 10px'}}>{e.title}</h3>
+        <div className="evinfo">
+          <div><span>📅</span>{range(e)}{e.time ? ` · ${e.time}` : ' · 종일'}</div>
+          {e.place && <div><span>📍</span>{e.place}</div>}
+          {e.memo && <div><span>📝</span>{e.memo}</div>}
+          <div><span>👥</span>{e.all ? '전체 참여' : e.who.map(w => w.name).join(', ')}</div>
+          {(e.remind.length > 0 || e.remind_min) && <div><span>🔔</span>{remindText(e)}</div>}
+          <div className="small">{e.by} 님이 등록</div>
+        </div>
+        <div className="row" style={{marginTop: 10}}>
+          <button type="button" onClick={onClose}>닫기</button>
+          {e.can && <button type="button" id="evSheetEdit" className="primary" style={{margin: '6px 0'}} onClick={() => onEdit(e)}>수정</button>}
+        </div>
+      </div>
+    </>
+  );
+}
+
 export default function Schedule({today, go}) {
   const wait = useWait();
   const [month, setMonth] = useState(today.slice(0, 7));
@@ -196,6 +263,7 @@ export default function Schedule({today, go}) {
   const [sel, setSel] = useState(today);
   const [form, setForm] = useState(null);
   const [mineOnly, setMineOnly] = useState(false);
+  const [view, setView] = useState(null);
   useBack(!!form, () => setForm(null));
 
   const load = useCallback(m => {
@@ -207,8 +275,8 @@ export default function Schedule({today, go}) {
     if (go?.day) { setMonth(go.day.slice(0, 7)); setSel(go.day); }
   }, [go]);
 
-  const blank = day => ({id: null, title: '', kind: '세미나', from: day, to: day, useTime: false, time: '14:00', place: '', memo: '', remind: ['day_before'], rep: false, rUnit: 'week', rEvery: 1, rDays: [], rEnd: 'count', rUntil: '', rCount: 10, series: false, custom: false, num: 1, unit: '시간', all: true, who: []});
-  const edit = e => setForm({id: e.id, title: e.title, kind: e.kind, from: e.from, to: e.to, useTime: !!e.time, time: e.time || '14:00', place: e.place, memo: e.memo, remind: e.remind, series: !!e.repeat, custom: !!e.remind_min, num: e.remind_min ? (e.remind_min % 60 === 0 ? e.remind_min / 60 : e.remind_min) : 1, unit: e.remind_min && e.remind_min % 60 === 0 ? '시간' : e.remind_min ? '분' : '시간', all: e.all, who: (e.who || []).map(w => w.seq)});
+  const blank = day => ({id: null, title: '', kind: '세미나', color: null, from: day, to: day, useTime: false, time: '14:00', place: '', memo: '', remind: ['day_before'], rep: false, rUnit: 'week', rEvery: 1, rDays: [], rEnd: 'count', rUntil: '', rCount: 10, series: false, custom: false, num: 1, unit: '시간', all: true, who: []});
+  const edit = e => setForm({id: e.id, title: e.title, kind: e.kind, color: e.color || null, from: e.from, to: e.to, useTime: !!e.time, time: e.time || '14:00', place: e.place, memo: e.memo, remind: e.remind, series: !!e.repeat, custom: !!e.remind_min, num: e.remind_min ? (e.remind_min % 60 === 0 ? e.remind_min / 60 : e.remind_min) : 1, unit: e.remind_min && e.remind_min % 60 === 0 ? '시간' : e.remind_min ? '분' : '시간', all: e.all, who: (e.who || []).map(w => w.seq)});
   const saved = day => { setForm(null); setSel(day); const m = day.slice(0, 7); if (m === month) load(month); else setMonth(m); };
 
   const [y, mo] = month.split('-').map(Number);
@@ -250,19 +318,19 @@ export default function Schedule({today, go}) {
             <div key={wi} className="week" style={{gridTemplateRows: `34px repeat(${lanes.length}, 16px) 14px`}}>
               {wk.map((d, c) => {
                 if (!d) return null;
-                const key = keys[c], wd = c, evs = on(key), kinds = [...new Set(evs.filter(e => e.from === e.to).map(e => e.kind))].slice(0, 3);
+                const key = keys[c], wd = c, evs = on(key), kinds = [...new Set(evs.filter(e => e.from === e.to).map(evColor))].slice(0, 3);
                 return (
                   <button key={key} type="button" style={{gridColumn: c + 1, gridRow: '1 / -1'}}
                     className={'cal' + (key === sel ? ' sel' : '') + (key === today ? ' today' : '') + (wd === 0 || holi.has(key) ? ' sun' : wd === 6 ? ' sat' : '')}
                     onClick={() => setSel(key)} aria-label={`${mo}월 ${d}일${evs.length ? ` 일정 ${evs.length}개` : ''}`}>
                     <em>{d}</em>
-                    <i>{kinds.map(k => <u key={k} style={{background: KIND_COLOR[k]}} />)}{hidden[c] > 0 && <b>+{hidden[c]}</b>}</i>
+                    <i>{kinds.map(k => <u key={k} style={{background: k}} />)}{hidden[c] > 0 && <b>+{hidden[c]}</b>}</i>
                   </button>
                 );
               })}
               {placed.map(sg => (
-                <span key={sg.e.id} className={'bar' + (sg.cl ? ' cl' : '') + (sg.cr ? ' cr' : '')} aria-hidden="true"
-                  style={{gridColumn: `${sg.a + 1} / ${sg.z + 2}`, gridRow: sg.l + 2, '--c': KIND_COLOR[sg.e.kind]}}>{sg.e.title}</span>
+                <button type="button" key={sg.e.id} className={'bar' + (sg.cl ? ' cl' : '') + (sg.cr ? ' cr' : '')} onClick={() => { setSel(sg.e.from >= keys[c0] && sg.e.from <= keys[c1] ? sg.e.from : keys[sg.a]); setView(sg.e); }}
+                  style={{gridColumn: `${sg.a + 1} / ${sg.z + 2}`, gridRow: sg.l + 2, '--c': evColor(sg.e)}}>{sg.e.title}</button>
               ))}
             </div>
           );
@@ -281,7 +349,7 @@ export default function Schedule({today, go}) {
         <>
           <div className="daytitle"><b>다가오는 일정</b></div>
           {s.upcoming.map(e => (
-            <button key={e.id} type="button" className="upc" style={{'--c': KIND_COLOR[e.kind]}} onClick={() => { setMonth(e.from.slice(0, 7)); setSel(e.from); window.scrollTo(0, 0); }}>
+            <button key={e.id} type="button" className="upc" style={{'--c': evColor(e)}} onClick={() => { setMonth(e.from.slice(0, 7)); setSel(e.from); window.scrollTo(0, 0); }}>
               <i /><span className="small">{dayLabel(e.from)}{e.time ? ' ' + e.time : ''}</span><b>{e.title}</b>
             </button>
           ))}
@@ -289,6 +357,7 @@ export default function Schedule({today, go}) {
       )}
 
       <button type="button" className="fab" id="evAdd" aria-label="일정 추가" onClick={() => setForm(blank(sel))}>＋</button>
+      {view && <EventSheet e={view} onClose={() => setView(null)} onEdit={e => { setView(null); edit(e); }} />}
       {form && <EventForm init={form} onClose={() => setForm(null)} onSaved={saved} />}
     </div>
   );
