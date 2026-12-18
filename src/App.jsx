@@ -40,6 +40,15 @@ export default function App() {
   const [seen, setSeenState] = useState(getSeen);
   const [bell, setBell] = useState(false);
   const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    if (!bell && !menu) return;
+    const h = e => {
+      if (e.target.closest('.popover, #bell, .avatar')) return;
+      setBell(false); setMenu(false);
+    };
+    document.addEventListener('pointerdown', h);
+    return () => document.removeEventListener('pointerdown', h);
+  }, [bell, menu]);
   const [reqSub, setReqSub] = useState('supply');  // 신청 탭: 비품 청구 / 면제 신청
   const [adminGo, setAdminGo] = useState({sec: '', n: 0});  // 알림에서 관리 탭의 특정 항목으로 바로 이동
   const busy = useRef(false);
@@ -117,7 +126,7 @@ export default function App() {
     try { await task(); } catch (e) { failed = e; }
     done();
     busy.current = false;
-    if (failed) alert(failed.message);
+    if (failed) alert(/멀리|떨어|반경|거리/.test(failed.message) ? '연구실과 거리가 떨어져 있어요.' : failed.message);
     return !failed;
   }, [wait]);
 
@@ -186,7 +195,7 @@ export default function App() {
       setReady(true);
     }
     done();
-    if (failed) alert(failed.message);
+    if (failed) alert(/멀리|떨어|반경|거리/.test(failed.message) ? '연구실과 거리가 떨어져 있어요.' : failed.message);
     busy.current = false;
     year.current = '';
     setMonth('');
