@@ -11,3 +11,10 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px 4px;
 body{position:relative}#out{position:absolute;top:8px;right:10px;width:auto;margin:0;padding:6px 10px;font-size:13px;border-radius:8px}
 #wait{position:fixed;inset:0;z-index:10;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#f6f8fbd9;font-size:24px;font-weight:700;touch-action:none}#wait::before{content:'';width:56px;height:56px;border:6px solid #1d4ed8;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 .primary{background:#1d4ed8;color:#fff;border:0}button.link{background:none;border:0;text-decoration:underline;color:#1d4ed8}
+.tabs button{font-size:15px;padding:12px 2px}
+.box{background:#fff;border-radius:12px;padding:12px;margin:12px 0;text-align:left}.box h3{margin:0 0 8px}.box p{margin:6px 0}
+.sm{white-space:nowrap;flex-shrink:0;width:auto;margin:2px;padding:6px 10px;font-size:14px;border-radius:8px}.sm.ok{background:#1d4ed8;color:#fff;border:0}.sm.no{color:#b91c1c}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:13px;background:#e2e8f0}.b-승인{background:#dbeafe}.b-반려{background:#fde6e6}.b-구매완료{background:#fef3c7}.b-수령{background:#dcf5e3}
+.row{display:flex;gap:6px;align-items:center}.row>*{margin:6px 0}.row input,.row select{min-width:0}
+.small{font-size:14px;color:#475569}.box table{font-size:14px}.box input,.box select,.box textarea{font-size:16px;padding:10px}
+textarea{font:inherit;box-sizing:border-box;width:100%;padding:10px;margin:6px 0;border:1px solid #cbd5e1;border-radius:12px}

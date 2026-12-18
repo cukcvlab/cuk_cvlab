@@ -8,8 +8,10 @@ import {LoginForm, JoinForm} from './components/Auth';
 import Records from './components/Records';
 import Pay from './components/Pay';
 import Board from './components/Board';
+import Supply from './components/Supply';
+import Admin from './components/Admin';
 
-const TABS = [['records', '출석 내역', 'tabRecords'], ['pay', '지각비 납부', 'tabPay'], ['board', '출석현황', 'tabBoard']];
+const TABS = [['records', '출석 내역', 'tabRecords'], ['pay', '납부', 'tabPay'], ['board', '출석현황', 'tabBoard'], ['supply', '비품', 'tabSupply'], ['admin', '관리', 'tabAdmin']];
 const tabOf = hash => (TABS.some(t => t[0] === hash) ? hash : 'records');
 const cached = lastView();
 const clockText = () => new Date().toTimeString().slice(0, 8);
@@ -170,6 +172,12 @@ export default function App() {
     }
   });
 
+  // 비품 등 서버 작업을 실행하고 화면을 새로 불러옵니다. 성공하면 true.
+  const run = (text, op, body) => submit(text, async () => {
+    await call(op, body);
+    await load(true);
+  });
+
   const changeMonth = m => {
     if (m.slice(0, 4) === data.year) return setMonth(m);
     year.current = m.slice(0, 4);  // 다른 해는 그때 받아옵니다.
@@ -180,6 +188,7 @@ export default function App() {
   const rec = home?.rec;
   const night = !!home?.night;
   const goDisabled = !ready || !data || (!night && !!rec);
+  const shown = tab === 'admin' && !data?.admin ? 'records' : tab;  // 관리자가 아니면 관리 탭을 보여주지 않음
   const picks = data ? new Set([...picked].filter(d => data.unpaid.some(r => r.day === d))) : picked;
 
   return (
@@ -197,13 +206,15 @@ export default function App() {
           </button>
           <p id="today">{home ? todayText(home) : ''}</p>
           <div className="tabs" role="tablist">
-            {TABS.map(([id, text, tid]) => (
-              <button key={id} type="button" role="tab" id={tid} aria-selected={tab === id} onClick={() => setTab(id)}>{text}</button>
+            {TABS.filter(([id]) => id !== 'admin' || data.admin).map(([id, text, tid]) => (
+              <button key={id} type="button" role="tab" id={tid} aria-selected={shown === id} onClick={() => setTab(id)}>{text}</button>
             ))}
           </div>
-          {tab === 'records' && <Records data={data} month={month || chooseMonth(data, '')} onMonth={changeMonth} />}
-          {tab === 'pay' && <Pay data={data} picked={picks} setPicked={setPicked} onSend={send} />}
-          {tab === 'board' && data.board && <Board data={data} month={boardMonth} list={boardList} onMonth={showBoardMonth} />}
+          {shown === 'records' && <Records data={data} month={month || chooseMonth(data, '')} onMonth={changeMonth} />}
+          {shown === 'pay' && <Pay data={data} picked={picks} setPicked={setPicked} onSend={send} />}
+          {shown === 'board' && data.board && <Board data={data} month={boardMonth} list={boardList} onMonth={showBoardMonth} />}
+          {shown === 'supply' && <Supply data={data} run={run} />}
+          {shown === 'admin' && <Admin onChanged={() => load(true)} />}
           <button id="out" onClick={logout}>로그아웃</button>
         </section>
       )}

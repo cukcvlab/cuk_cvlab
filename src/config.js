@@ -1,2 +1,4 @@
-// Apps Script 웹 앱 주소. Supabase로 옮기면 api.js만 바꾸면 됩니다.
-export const API_URL = 'https://script.google.com/macros/s/AKfycbxotZdmNOOivXpJgTb-SVzA6wq2Yi8oOOxXdq0iKefRDE62Gf6cWszvWq2fXTgNPqtO/exec';
+// Supabase 프로젝트 주소와 공개(publishable) 키. 프론트에 넣어도 되는 값입니다.
+// 비밀 키(service_role / secret)는 절대 여기에 넣지 마세요.
+export const SUPABASE_URL = 'https://kkqitmtoztapxhhlvotf.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_VmkDaBca6sfBtuRJeDAIXg_I8lLp__7';
