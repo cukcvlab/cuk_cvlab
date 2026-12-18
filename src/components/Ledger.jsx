@@ -91,7 +91,7 @@ export default function Ledger({data}) {
       {data.admin && (
         <div className="box">
           <div className="row" style={{justifyContent: 'space-between', alignItems: 'center'}}>
-            <h3 style={{margin: 0}}>기록 추가 (관리자)</h3>
+            <h3 style={{margin: 0}}>기록 추가</h3>
             <button type="button" className="sm" onClick={() => setOpen(o => !o)}>{open ? '닫기' : '열기'}</button>
           </div>
           {open && (
