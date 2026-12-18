@@ -204,3 +204,13 @@ button.ok{background:var(--primary);color:#fff}button.no{background:#fdecec;colo
 .swatches button{position:relative;width:34px;height:34px;margin:0;padding:0;border-radius:50%;background:var(--s)}
 .swatches button.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--s)}
 .swatches button.on::after{content:'';position:absolute;left:11px;top:7px;width:7px;height:13px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.timerow{align-items:flex-start}.timerow>*{margin:0}
+.timerow input{margin:4px 0 0}
+.endwrap{position:relative;display:block}.endwrap input{padding-right:38px}
+.endwrap .x{position:absolute;right:6px;top:50%;width:28px;height:28px;margin:0;padding:0;transform:translateY(-50%);border-radius:50%;background:#e4e8ef;color:var(--sub);font-size:12px}
+.addend{width:100%;margin:4px 0 0;padding:13px 10px;border-radius:14px;background:var(--soft);color:var(--primary-d);font-size:15px;font-weight:700}
+.field{display:block}.field select{margin:4px 0 6px}
+.morebtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:10px 0 4px;padding:12px;border-radius:14px;background:none;color:var(--sub);font-size:14px;font-weight:700}
+.morebtn svg{transition:transform .2s}
+.morebox{padding-bottom:4px}
+.repbox{margin-top:2px}
