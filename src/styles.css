@@ -175,7 +175,7 @@ button.ok{background:var(--primary);color:#fff}button.no{background:#fdecec;colo
 .repbox .row input,.repbox .row select{background:#fff}.repbox>input{background:#fff}
 .fixed{font-weight:600;white-space:nowrap}
 .evrep{font-size:13px}
-.scrim.top{z-index:20}.bsheet.top{z-index:21;max-height:none;overflow:visible}
+.scrim.top{z-index:40}.bsheet.top{z-index:41;max-height:none;overflow:visible}
 .bsheet .row2.radio{cursor:pointer}.bsheet .row2.radio input{width:22px;height:22px;margin:0;accent-color:var(--primary)}
 .repbox select{width:auto;min-width:96px;flex:none}
 .chips.days{flex-wrap:nowrap;gap:6px}.chips.days .chip{flex:1;min-width:0;padding:9px 0;text-align:center}
@@ -214,3 +214,59 @@ button.ok{background:var(--primary);color:#fff}button.no{background:#fdecec;colo
 .morebtn svg{transition:transform .2s}
 .morebox{padding-bottom:4px}
 .repbox{margin-top:2px}
+.repdlg{max-height:90vh;overflow-y:auto}
+.repdlg .row2 input[type=date]{flex:none;max-width:170px;padding:9px 10px;font-size:15px}
+.cnt{display:flex;align-items:center;gap:6px;flex:none}.cnt b{min-width:48px;text-align:center}
+.cnt button{width:32px;height:32px;margin:0;padding:0;border-radius:50%;background:#f1f3f7;font-size:18px}
+.repdlg .row2 span:not(.cnt){flex:1}
+.repdlg .row2 .cnt{flex:none}
+
+/* 일정 등록·수정: 전체 화면 폼 (구글·삼성 캘린더 항목 + 토스·카카오 스타일) */
+.formpage{position:fixed;inset:0;z-index:25;overflow-y:auto;max-width:480px;margin:0 auto;background:var(--bg);animation:rise .22s cubic-bezier(.2,.8,.2,1)}
+.fhead{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;height:60px;padding:0 8px 0 6px;background:#f2f4f8f2;backdrop-filter:blur(12px)}
+.fhead b{font-size:18px}
+.fhead .ico{display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border-radius:50%;background:none;color:var(--text)}
+.fsave{width:auto;margin:0;padding:10px 14px;border-radius:12px;background:none;color:var(--primary);font-size:17px;font-weight:800}
+.fcard{margin:4px 16px 32px;padding:4px 0;overflow:hidden;border-radius:var(--r);background:#fff;box-shadow:var(--shadow)}
+.ftitle{display:flex;align-items:center;gap:10px;padding:8px 16px 8px;border-bottom:1px solid var(--line)}
+.ftitle input,.ftitle input:focus{flex:1;min-width:0;margin:0;padding:10px 0;border:none;border-radius:0;background:none;font-size:22px;font-weight:700}
+.kindpill{display:inline-flex;align-items:center;flex:none;gap:6px;width:auto;margin:0;padding:7px 12px;border-radius:999px;background:color-mix(in srgb,var(--c) 14%,#fff);color:color-mix(in srgb,var(--c) 80%,#000);font-size:14px;font-weight:700}
+.kindpill i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.frow{display:flex;align-items:center;gap:14px;width:100%;margin:0;padding:14px 16px;border-radius:0;border-bottom:1px solid var(--line);background:none;color:var(--text);text-align:left;font-size:17px}
+.frow:last-child{border-bottom:none}.frow.tap:active{background:var(--bg)}
+.ficon{flex:none;display:grid;place-items:center;width:24px;color:var(--sub)}
+.fbody{flex:1;min-width:0;display:flex;flex-direction:column;font-weight:600}.fbody b{font-weight:600}
+.fbody input,.fbody input:focus,.fbody textarea,.fbody textarea:focus{margin:0;padding:0;border:none;border-radius:0;background:none;font-size:17px;font-weight:600}
+.fbody textarea{resize:none;font-weight:500;line-height:1.45}
+.dim{color:var(--sub);font-weight:500}.fchev{flex:none;color:#a3acba}
+.dtrow{display:flex;align-items:flex-start;gap:6px;padding:0 12px 14px;border-bottom:1px solid var(--line)}
+.dtcell{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.dtarrow{flex:none;padding-top:10px;color:var(--sub);font-size:18px}
+.pick{position:relative;display:block;width:100%;padding:11px 6px;border-radius:12px;background:var(--bg);font-size:16px;font-weight:700;text-align:center}
+.pick span{pointer-events:none}
+.pick input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:none;border-radius:12px;opacity:0;font-size:16px}
+.subsheet,.bsheet.top.subsheet{max-height:86vh;overflow-y:auto}
+.bsheet.top.subsheet{overflow-y:auto}
+.tick{flex:none;position:relative;width:22px;height:22px;border:2px solid #d5dbe5;border-radius:50%}
+.tick.on{border-color:var(--primary);background:var(--primary)}
+.tick.on::after{content:'';position:absolute;left:6px;top:2px;width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.kdot{flex:none;width:12px;height:12px;border-radius:50%}
+.row2.off{opacity:.45}.bsheet .row2 .plain{flex:1;width:auto;margin:0;padding:0;background:none;text-align:left;font-size:16px;font-weight:600}
+.nbox{flex:none;width:64px;margin:0;padding:8px 6px;border-radius:10px;text-align:center;font-size:16px}
+.dbox{flex:none;width:auto;max-width:170px;margin:0;padding:9px 10px;font-size:15px}
+.dhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:6px 0 14px}
+.dhead h3{flex:1;min-width:0;margin:0;font-size:22px;overflow-wrap:anywhere}
+.drows{display:flex;flex-direction:column;gap:14px;font-size:16px;line-height:1.45}
+.drows>div{display:flex;align-items:flex-start;gap:14px}.drows>div>span:last-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.drows .ficon{padding-top:2px}
+.maplink{color:var(--primary);font-size:14px;font-weight:700;text-decoration:none}
+.dfoot{display:flex;justify-content:space-between;margin:14px 2px 6px}
+.actbar{display:flex;justify-content:space-around;margin-top:8px;padding:6px;border-radius:20px;background:var(--bg)}
+.actbar button{display:flex;flex:1;flex-direction:column;align-items:center;gap:4px;width:auto;margin:0;padding:10px 4px;border-radius:14px;background:none;color:var(--text);font-size:12px;font-weight:700}
+.actbar .dangerx{color:var(--danger)}
+.evcard[role=button]{cursor:pointer}
+.frow{box-sizing:border-box}
+.bsheet .row2.radio input.nbox{flex:none;width:64px;height:auto;margin:0;padding:8px 6px;border-radius:10px}
+.bsheet .row2.radio input.dbox{flex:none;width:auto;height:auto;margin:0}
+.dtrow{box-sizing:border-box}.dtcell{box-sizing:border-box}
+.pick{box-sizing:border-box}
