@@ -1,19 +1,21 @@
 # cuk_cvlab — 연구실 출석체크 + 비품 청구 (React + Supabase)
 
 ## 처음 한 번 설정
-1. Supabase 대시보드 → SQL Editor에 `supabase/schema.sql` 전체를 붙여넣고 Run.
-2. 같은 곳에서 첫 관리자를 만듭니다. (이름은 본인 것으로)
-   `insert into members (name, is_admin) values ('민석', true) on conflict (name) do update set is_admin = true;`
-3. 앱에서 그 이름으로 가입하기(비밀번호 정하기) → 로그인 → 관리 탭에서 구성원 추가.
-   구성원은 관리자가 이름을 추가해야 가입할 수 있습니다.
+1. Supabase → SQL Editor: (이전 버전을 실행한 적이 있다면 `supabase/reset.sql` 먼저) → `supabase/schema.sql` 전체 Run.
+2. Supabase → Authentication
+   - URL Configuration: Site URL = `https://cukcvlab.github.io/cuk_cvlab/`, Redirect URLs 에도 같은 주소 추가.
+   - Sign In / Providers → Email: "Confirm email" 켜기(기본값), 최소 비밀번호 6자.
+   - Emails → SMTP Settings: 사용자 지정 SMTP 설정 (기본 메일 서버는 팀 구성원에게만 시간당 2통).
+3. 앱에서 학교 메일(@catholic.ac.kr)로 가입 → 메일 인증 → 로그인.
+4. 첫 관리자 지정 (SQL Editor, 이메일은 본인 것으로):
+   `update members set is_admin = true where email = '내이메일@catholic.ac.kr';`
 
 ## 개발 / 배포
 - `npm install` → `npm run dev`
 - main에 push하면 GitHub Actions가 빌드해 GitHub Pages에 올립니다.
-- Supabase 주소와 공개 키는 `src/config.js`. 서버 호출은 `src/api.js`.
-- 비밀 키(service_role / secret)는 코드에 넣지 마세요.
+- Supabase 주소와 공개 키는 `src/config.js`, 서버 호출은 `src/api.js`. 비밀 키(service_role/secret)는 넣지 마세요.
 
 ## 규칙 (모두 DB 함수 안에서 서버가 판정)
-평일 10:00~18:00, 분당 지각비(설정에서 변경), 연구실 반경 안·오차 100m 이하에서만 출석,
+평일 10:00~18:00, 분당 지각비(관리 탭 설정), 연구실 반경 안·오차 100m 이하에서만 출석,
 오전 6시 전에는 출석 불가(자정~6시는 야근시간 적립), 주말·공휴일은 지각비 없음.
-공휴일은 2026~2027년이 들어 있고, 이후는 관리 탭에서 추가합니다.
+가입 허용 이메일 도메인은 관리 탭 설정(`signup_domain`)에서 바꿉니다. 공휴일은 2026~2027년이 들어 있습니다.

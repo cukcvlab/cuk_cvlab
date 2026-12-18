@@ -1,10 +1,10 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {call} from './api';
+import {call, signIn, signUp, signOut, sendRecovery, setNewPassword, consumeAuthHash} from './api';
 import {position} from './geo';
-import {getSession, setSession, lastView, saveView} from './session';
+import {getSession, lastView, saveView} from './session';
 import {chooseMonth, homeOf, todayText, won} from './format';
 import {useWait} from './Wait';
-import {LoginForm, JoinForm} from './components/Auth';
+import {LoginForm, JoinForm, SentNotice, ForgotForm, NewPasswordForm} from './components/Auth';
 import Records from './components/Records';
 import Pay from './components/Pay';
 import Board from './components/Board';
@@ -13,22 +13,24 @@ import Admin from './components/Admin';
 
 const TABS = [['records', '출석 내역', 'tabRecords'], ['pay', '납부', 'tabPay'], ['board', '출석현황', 'tabBoard'], ['supply', '비품', 'tabSupply'], ['admin', '관리', 'tabAdmin']];
 const tabOf = hash => (TABS.some(t => t[0] === hash) ? hash : 'records');
+const authEvent = consumeAuthHash();  // 메일 링크(#access_token=...)로 들어왔다면 로그인 정보를 받아 둠
 const cached = lastView();
 const clockText = () => new Date().toTimeString().slice(0, 8);
 
 export default function App() {
   const wait = useWait();
-  const [screen, setScreen] = useState(getSession() ? 'main' : 'login');  // login | join | main
+  // login | join | sent | forgot | newpw | main
+  const [screen, setScreen] = useState(authEvent?.type === 'recovery' ? 'newpw' : getSession() ? 'main' : 'login');
   const [data, setData] = useState(cached);
   const [home, setHome] = useState(cached && homeOf(cached));  // 오늘 상태 (지난해를 보는 중에는 바꾸지 않음)
   const [ready, setReady] = useState(false);
-  const [info, setInfo] = useState('');
+  const [info, setInfo] = useState(authEvent?.error || (authEvent?.type === 'signup' ? '이메일 인증이 끝났어요. 가입을 환영해요!' : ''));
+  const [sentTo, setSentTo] = useState('');
   const [tab, setTab] = useState(tabOf(location.hash.slice(1)));
   const [month, setMonth] = useState('');
   const [picked, setPicked] = useState(new Set());
   const [boardMonth, setBoardMonth] = useState('');
   const [boardList, setBoardList] = useState(cached?.board?.month || []);
-  const [loginName, setLoginName] = useState('');
   const [clock, setClock] = useState(clockText());
   const busy = useRef(false);
   const year = useRef('');  // 화면에서 보고 있는 연도 (빈 값이면 올해)
@@ -68,21 +70,21 @@ export default function App() {
 
   // quiet: 가운데 대기 화면 없이 불러오기
   const load = useCallback(async quiet => {
-    if (!getSession()) return setScreen(x => (x === 'join' ? x : 'login'));
+    if (!getSession()) return setScreen(x => (x === 'main' ? 'login' : x));
     const done = quiet ? () => {} : wait('불러오는 중…');
     setReady(false);  // 새 내용을 받기 전에는 출석을 누르지 않게 함
     try {
       const s = await call('state', {year: year.current});
       if (!getSession()) return;
       render(s);
-      setScreen('main');
+      setScreen(x => (x === 'newpw' ? x : 'main'));  // 새 비밀번호를 정하는 중이면 그대로 둡니다.
       setReady(true);
       if (s.year === s.today.slice(0, 4)) saveView(s);
     } catch (e) {
       setInfo(e.message);
       if (e.loggedOut) {
         saveView(null);
-        setScreen('login');
+        setScreen(x => (x === 'newpw' ? x : 'login'));
       } else setReady(true);
     } finally {
       done();
@@ -109,31 +111,41 @@ export default function App() {
     return !failed;
   }, [wait]);
 
-  const login = (name, password) => submit('로그인 중…', async () => {
-    const r = await call('login', {name, password});
-    if (r.first) throw new Error('아직 가입하지 않았습니다. 가입하기를 눌러 주세요.');
-    setSession({name: r.name, token: r.token});
+  const login = (email, password) => submit('로그인 중…', async () => {
+    await signIn(email, password);
     setInfo('');
     await load(true);  // 내용이 나올 때까지 '로그인 중' 표시를 유지
   });
 
-  const join = (name, password, confirm) => submit('가입 중…', async () => {
-    if (confirm !== password) throw new Error('비밀번호가 서로 다릅니다.');
-    try {
-      await call('login', {name, password, confirm: password});
-    } catch (err) {
-      if (err.message.includes('틀렸')) throw new Error('이미 가입한 이름입니다. 로그인해 주세요.');
-      throw err;
-    }
+  const join = ({name, email, password, confirm}) => submit('가입 중…', async () => {
+    if (password !== confirm) throw new Error('비밀번호가 서로 다릅니다.');
+    const domain = await call('signup_domain');
+    if (domain && !email.toLowerCase().endsWith('@' + domain)) throw new Error(`가입은 @${domain} 이메일로만 할 수 있어요.`);
+    if (!(await call('name_available', {name}))) throw new Error('이미 쓰고 있는 이름이에요. 다른 이름을 입력해 주세요.');
+    await signUp({name, email, password});
+    setSentTo(email);
+    setInfo('');
+    setScreen('sent');
+  });
+
+  const forgot = email => submit('메일 보내는 중…', async () => {
+    await sendRecovery(email);
     setScreen('login');
-    setLoginName(name);
-    setInfo('가입됐습니다. 로그인해 주세요.');
+    setInfo('이메일이 가입돼 있다면 재설정 메일을 보냈어요. 메일의 링크를 눌러 주세요.');
+  });
+
+  const newPassword = (password, confirm) => submit('저장 중…', async () => {
+    if (password !== confirm) throw new Error('비밀번호가 서로 다릅니다.');
+    await setNewPassword(password);
+    setScreen('main');
+    setInfo('비밀번호를 바꿨어요.');
+    await load(true);
   });
 
   const logout = () => {
     setTab('records');
     setPicked(new Set());
-    setSession(null);
+    signOut();
     year.current = '';
     setMonth('');
     setInfo('');
@@ -196,8 +208,11 @@ export default function App() {
       <h2>연구실 출석체크</h2>
       <div id="clock">{clock}</div>
       <p id="info">{screen === 'main' && data ? `${data.name} 님` + (home?.workday === false ? '\n오늘은 휴일입니다' : '') : info}</p>
-      {screen === 'login' && <LoginForm onLogin={login} onJoin={() => { setScreen('join'); setInfo(''); }} name={loginName} setName={setLoginName} />}
+      {screen === 'login' && <LoginForm onLogin={login} onJoin={() => { setScreen('join'); setInfo(''); }} onForgot={() => { setScreen('forgot'); setInfo(''); }} />}
       {screen === 'join' && <JoinForm onJoin={join} onBack={() => { setScreen('login'); setInfo(''); }} />}
+      {screen === 'sent' && <SentNotice email={sentTo} onBack={() => setScreen('login')} />}
+      {screen === 'forgot' && <ForgotForm onSend={forgot} onBack={() => { setScreen('login'); setInfo(''); }} />}
+      {screen === 'newpw' && <NewPasswordForm onSave={newPassword} />}
       {screen === 'main' && data && (
         <section id="main">
           <button id="go" disabled={goDisabled} onClick={go}>

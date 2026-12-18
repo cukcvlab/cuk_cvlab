@@ -6,7 +6,7 @@ import {useWait} from '../Wait';
 
 const SETTINGS = [
   ['pay_account', '납부 계좌 안내'], ['pay_link', '납부 링크'], ['fee_per_min', '분당 지각비(원)'],
-  ['lab_lat', '연구실 위도'], ['lab_lng', '연구실 경도'], ['lab_radius', '출석 인정 반경(m)']
+  ['signup_domain', '가입 허용 이메일 도메인 (비우면 제한 없음)'], ['lab_lat', '연구실 위도'], ['lab_lng', '연구실 경도'], ['lab_radius', '출석 인정 반경(m)']
 ];
 
 // 비품 한 건 처리: 상태에 따라 누를 수 있는 버튼이 다릅니다.
@@ -35,7 +35,6 @@ export default function Admin({onChanged}) {
   const [a, setA] = useState(null);
   const [form, setForm] = useState({});
   const [fix, setFix] = useState({name: '', day: '', action: 'waive'});
-  const [newName, setNewName] = useState('');
   const [hol, setHol] = useState({day: '', name: ''});
 
   const refresh = useCallback(async () => {
@@ -122,18 +121,14 @@ export default function Admin({onChanged}) {
         <h3>구성원</h3>
         {a.members.map(m => (
           <div key={m.name} className="row" style={{justifyContent: 'space-between'}}>
-            <span style={{flex: 1}}>{m.name}<span className="small"> {m.joined ? '' : '· 미가입'}{m.admin ? ' · 관리자' : ''}{m.active ? '' : ' · 중지'}</span></span>
-            <button type="button" className="sm" onClick={() => confirm(m.name + ' 님의 비밀번호를 초기화할까요?') && act('처리 중…', 'admin_reset_password', {name: m.name})}>비번 초기화</button>
+            <span style={{flex: 1}}>{m.name}<span className="small">{m.admin ? ' · 관리자' : ''}{m.active ? '' : ' · 중지'}<br />{m.email}</span></span>
             {m.name !== a.me && <>
               <button type="button" className="sm" onClick={() => act('처리 중…', 'admin_set_member', {name: m.name, admin: !m.admin, active: m.active})}>{m.admin ? '관리자 해제' : '관리자'}</button>
               <button type="button" className="sm" onClick={() => act('처리 중…', 'admin_set_member', {name: m.name, admin: m.admin, active: !m.active})}>{m.active ? '중지' : '복구'}</button>
             </>}
           </div>
         ))}
-        <form className="row" onSubmit={async e => { e.preventDefault(); if (await act('추가 중…', 'admin_add_member', {name: newName}, true)) setNewName(''); }}>
-          <input placeholder="새 구성원 이름" required value={newName} onChange={e => setNewName(e.target.value)} />
-          <button className="sm ok">추가</button>
-        </form>
+        <p className="small">구성원은 학교 이메일 인증으로 가입하면 자동으로 들어와요. 필요 없는 계정은 '중지'하세요.</p>
       </div>
 
       <div className="box">
