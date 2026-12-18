@@ -3,6 +3,7 @@ import {call} from '../api';
 import {position} from '../geo';
 import {won} from '../format';
 import {useWait} from '../Wait';
+import Stats from './Stats';
 
 const SETTINGS = [
   ['pay_account', '납부 계좌 안내'], ['pay_link', '납부 링크'], ['fee_per_min', '분당 지각비(원)'],
@@ -36,6 +37,7 @@ export default function Admin({onChanged}) {
   const [form, setForm] = useState({});
   const [fix, setFix] = useState({uid: '', day: '', action: 'waive'});
   const [hol, setHol] = useState({day: '', name: ''});
+  const [sec, setSec] = useState('');
 
   const refresh = useCallback(async () => {
     const s = await call('admin_state');
@@ -82,10 +84,43 @@ export default function Admin({onChanged}) {
     done();
   };
 
+  const payWait = a.requests.filter(r => !r.confirmed).length;
+  const supWait = a.supplies.filter(x => x.status === '요청' || x.status === '승인').length;
+  const TILES = [
+    ['stats', '📊', '통계', '그래프 · 지출 · 지각', 0],
+    ['pay', '💰', '납부 확인', payWait ? `대기 ${payWait}건` : '대기 없음', payWait],
+    ['supply', '📦', '비품 처리', supWait ? `대기 ${supWait}건` : '대기 없음', supWait],
+    ['record', '✏️', '기록 수정', '면제 · 납부 처리', 0],
+    ['member', '👥', '구성원', `${a.members.length}명`, 0],
+    ['setting', '⚙️', '설정', '위치 · 지각비 · 계좌', 0],
+    ['holiday', '📅', '공휴일', `${a.holidays.length}일 등록`, 0]
+  ];
+  const cur = TILES.find(t => t[0] === sec);
+
   return (
     <div id="admin">
+      {!cur && (
+        <div className="dash">
+          {TILES.map(([key, icon, title, sub, n]) => (
+            <button key={key} type="button" className="tile" onClick={() => setSec(key)}>
+              {n > 0 && <span className="dot">{n}</span>}
+              <span className="ico">{icon}</span>
+              <b>{title}</b>
+              <span className="small">{sub}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {cur && (
+        <div className="subhead">
+          <button type="button" className="sm" onClick={() => setSec('')}>← 대시보드</button>
+          <h3>{cur[2]}</h3>
+        </div>
+      )}
+
+      {sec === 'stats' && <Stats />}
+      {sec === 'pay' && (
       <div className="box">
-        <h3>납부 확인</h3>
         {a.requests.length === 0 && <p className="small">납부 요청이 없습니다.</p>}
         {a.requests.map(r => (
           <div key={r.id} className="row" style={{justifyContent: 'space-between'}}>
@@ -99,13 +134,15 @@ export default function Admin({onChanged}) {
           </div>
         ))}
       </div>
-
-      <h3>비품 처리</h3>
+      )}
+      {sec === 'supply' && (
+        <div>
       {a.supplies.length === 0 && <p className="small">청구된 비품이 없습니다.</p>}
       {a.supplies.map(s => <SupplyRow key={s.id + s.status} s={s} act={act} />)}
-
+        </div>
+      )}
+      {sec === 'record' && (
       <form className="box" onSubmit={e => { e.preventDefault(); act('저장 중…', 'admin_record', {uid: fix.uid, day: fix.day, action: fix.action}, true); }}>
-        <h3>기록 수정</h3>
         <select value={fix.uid} onChange={e => setFix({...fix, uid: e.target.value})}>
           {a.members.map(m => <option key={m.uid} value={m.uid}>{m.name} ({m.email})</option>)}
         </select>
@@ -116,9 +153,9 @@ export default function Admin({onChanged}) {
         </select>
         <button className="primary">적용</button>
       </form>
-
+      )}
+      {sec === 'member' && (
       <div className="box">
-        <h3>구성원</h3>
         {a.members.map(m => (
           <div key={m.uid} className="row" style={{justifyContent: 'space-between'}}>
             <span style={{flex: 1}}>{m.name}<span className="small">{m.admin ? ' · 관리자' : ''}{m.active ? '' : ' · 중지'}<br />{m.email}</span></span>
@@ -134,9 +171,9 @@ export default function Admin({onChanged}) {
         ))}
         <p className="small">구성원은 학교 이메일 인증으로 가입하면 자동으로 들어와요. 필요 없는 계정은 '중지'하세요.</p>
       </div>
-
+      )}
+      {sec === 'setting' && (
       <div className="box">
-        <h3>설정</h3>
         {SETTINGS.map(([key, label]) => (
           <label key={key} className="small" style={{display: 'block'}}>{label}
             <input value={form[key] ?? ''} onChange={e => setForm({...form, [key]: e.target.value})} />
@@ -145,9 +182,9 @@ export default function Admin({onChanged}) {
         <button type="button" onClick={here}>지금 위치를 연구실 위치로 채우기</button>
         <button type="button" className="primary" onClick={saveSettings}>저장</button>
       </div>
-
+      )}
+      {sec === 'holiday' && (
       <div className="box">
-        <h3>공휴일</h3>
         {a.holidays.length > 10 && <p className="small">앞으로의 공휴일 중 가까운 10개만 보여요.</p>}
         {a.holidays.slice(0, 10).map(h => (
           <div key={h.day} className="row" style={{justifyContent: 'space-between'}}>
@@ -161,6 +198,7 @@ export default function Admin({onChanged}) {
           <button className="sm ok">추가</button>
         </form>
       </div>
+      )}
     </div>
   );
 }
