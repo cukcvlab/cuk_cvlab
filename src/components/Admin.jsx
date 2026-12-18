@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useState} from 'react';
+import {useBack} from '../back';
 import {call} from '../api';
 import {position} from '../geo';
 import {won} from '../format';
@@ -66,6 +67,7 @@ export default function Admin({onChanged, go, today}) {
   const [fix, setFix] = useState({uid: '', day: '', action: 'waive'});
   const [hol, setHol] = useState({day: '', name: ''});
   const [sec, setSec] = useState(go?.sec || '');
+  useBack(!!sec, () => setSec(''));  // 뒤로가기 → 대시보드
   useEffect(() => { if (go?.sec) setSec(go.sec); }, [go]);  // 알림에서 눌러 들어온 항목을 바로 엽니다.
 
   const refresh = useCallback(async () => {

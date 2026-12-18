@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {call, signIn, signUp, signOut, sendRecovery, setNewPassword, consumeAuthHash} from './api';
 import {position} from './geo';
+import {setBackHint, useBack} from './back';
 import {getEvSeen, getSeen, getSession, lastView, saveView, setEvSeen, setSeen} from './session';
 import {chooseMonth, homeOf, todayText, total, won} from './format';
 import {useWait} from './Wait';
@@ -19,7 +20,7 @@ import Ledger from './components/Ledger';
 
 const TABS = [['records', '홈', 'tabRecords', 'home'], ['pay', '납부', 'tabPay', 'pay'], ['board', '출석', 'tabBoard', 'users'], ['schedule', '일정', 'tabSchedule', 'calendar'], ['supply', '신청', 'tabSupply', 'request'], ['ledger', '장부', 'tabLedger', 'ledger'], ['admin', '관리', 'tabAdmin', 'admin']];
 const PERSONAL = ['pay', 'supply'];  // 개인 메뉴(프로필)로 옮긴 화면
-const TITLES = {pay: '지각비 납부', board: '출석', schedule: '일정', supply: '비품·면제 신청', ledger: '연구실 장부', admin: '관리'};
+const TITLES = {pay: '지각비 납부', board: '출석', schedule: '일정', supply: '비품 신청', ledger: '연구실 장부', admin: '관리'};
 const tabOf = hash => (TABS.some(t => t[0] === hash) ? hash : 'records');
 const authEvent = consumeAuthHash();  // 메일 링크(#access_token=...)로 들어왔다면 로그인 정보를 받아 둠
 const cached = lastView();
@@ -44,6 +45,7 @@ export default function App() {
   const [bell, setBell] = useState(false);
   const [menu, setMenu] = useState(false);
   const [myStats, setMyStats] = useState(false);
+  const [hint, setHint] = useState(false);
   useEffect(() => {
     if (!bell && !menu) return;
     const h = e => {
@@ -53,7 +55,7 @@ export default function App() {
     document.addEventListener('pointerdown', h);
     return () => document.removeEventListener('pointerdown', h);
   }, [bell, menu]);
-  const [reqSub, setReqSub] = useState('supply');  // 신청 탭: 비품 청구 / 면제 신청
+  const [reqSub, setReqSub] = useState('supply');  // 신청 화면: 비품 신청 / 지각비 면제 신청
   const [evNotice, setEvNotice] = useState([]);  // 오늘·내일 시작하는 일정(알림용)
   const [evSeen, setEvSeenState] = useState(() => getEvSeen());
   const [schedGo, setSchedGo] = useState({day: '', n: 0});
@@ -268,12 +270,13 @@ export default function App() {
     const tomorrow = new Date(new Date(data.today + 'T00:00:00').getTime() + 864e5).toLocaleDateString('en-CA');
     evNotice.forEach(e => {
       const t = e.time ? Number(e.time.slice(0, 2)) * 60 + Number(e.time.slice(3, 5)) : null;
+      const toNext = e.from === data.today ? (t === null ? null : t - nowMin) : e.from === tomorrow && t !== null ? 1440 + t - nowMin : null;  // 시작까지 남은 분
       const rules = [
-        ['hour_before', e.from === data.today && t !== null && nowMin >= t - 60 && nowMin < t, `1시간 뒤 ${e.time}에 '${e.title}' 일정이 있어요`],
+        ['min', e.remind_min && toNext !== null && toNext > 0 && toNext <= e.remind_min, `'${e.title}' 일정이 ${toNext > 59 ? `${Math.floor(toNext / 60)}시간 ${toNext % 60 ? toNext % 60 + '분 ' : ''}` : `${toNext}분 `}뒤에 시작해요 (${e.time})`],
         ['same_day', e.from === data.today, `오늘 '${e.title}' 일정이 있어요${e.time ? ` (${e.time})` : ''}`],
         ['day_before', e.from === tomorrow || (e.from === data.today && (t === null || nowMin < t)), e.from === tomorrow ? `내일 '${e.title}' 일정이 있어요${e.time ? ` (${e.time})` : ''}` : `오늘 '${e.title}' 일정이 있어요${e.time ? ` (${e.time})` : ''}`]
       ];
-      const hit = rules.find(([k, active]) => active && e.remind.includes(k) && evSeen[e.id + ':' + k] !== e.from);
+      const hit = rules.find(([k, active]) => active && (k === 'min' ? !!e.remind_min : e.remind.includes(k)) && evSeen[e.id + ':' + k] !== e.from);
       if (!hit) return;
       const key = e.id + ':' + hit[0];
       const dismiss = () => { const next = {...evSeen, [key]: e.from}; setEvSeen(next); setEvSeenState(next); };
@@ -289,11 +292,19 @@ export default function App() {
   const picks = data ? new Set([...picked].filter(d => data.unpaid.some(r => r.day === d))) : picked;
 
   const dateLabel = data ? new Date(data.today + 'T00:00:00').toLocaleDateString('ko-KR', {month: 'long', day: 'numeric', weekday: 'long'}) : '';
+  // 휴대폰 뒤로가기: 열린 창 → 다른 탭 → 홈 순서로 닫고, 홈에서는 한 번 더 눌러야 종료
+  useEffect(() => { let t; setBackHint(() => { setHint(true); clearTimeout(t); t = setTimeout(() => setHint(false), 2000); }); return () => clearTimeout(t); }, []);
+  useBack(bell, () => setBell(false));
+  useBack(menu, () => setMenu(false));
+  useBack(myStats, () => setMyStats(false));
+  useBack(screen === 'main' && shown !== 'records', () => { setAdminGo({sec: '', n: 0}); setTab('records'); window.scrollTo(0, 0); });
+  useBack(screen !== 'main' && screen !== 'login', () => { setScreen('login'); setInfo(''); });
   const openTab = id => { setAdminGo({sec: '', n: 0}); setBell(false); setMenu(false); setTab(id); window.scrollTo(0, 0); };
   const mainScreen = screen === 'main' && data;
 
   return (
     <>
+      {hint && <div className="toast" role="status">한 번 더 누르면 종료돼요</div>}
       {mainScreen ? (
         <>
           <header className="topbar">
@@ -317,8 +328,11 @@ export default function App() {
                     <Icon name="pay" size={22} /><span>지각비 납부</span>
                     {data.unpaid.length > 0 && <em className="pill">{data.unpaid.length}</em>}<Icon name="chevron" size={18} />
                   </button>
-                  <button type="button" id="supplyBtn" className="row2" onClick={() => openTab('supply')}>
-                    <Icon name="request" size={22} /><span>비품·면제 신청</span><Icon name="chevron" size={18} />
+                  <button type="button" id="supplyBtn" className="row2" onClick={() => { setReqSub('supply'); openTab('supply'); }}>
+                    <Icon name="request" size={22} /><span>비품 신청</span><Icon name="chevron" size={18} />
+                  </button>
+                  <button type="button" id="leaveBtn" className="row2" onClick={() => { setReqSub('leave'); openTab('supply'); }}>
+                    <Icon name="leave" size={22} /><span>지각비 면제 신청</span><Icon name="chevron" size={18} />
                   </button>
                   <button type="button" id="myStatsBtn" className="row2" onClick={() => { setMenu(false); setMyStats(true); }}>
                     <Icon name="chart" size={22} /><span>출석 통계</span><Icon name="chevron" size={18} />
@@ -356,22 +370,13 @@ export default function App() {
             {shown !== 'records' && (
               <h1 className="pagetitle">
                 {PERSONAL.includes(shown) && <button type="button" id="pageBack" className="iconbtn" aria-label="뒤로" onClick={() => openTab('records')}>←</button>}
-                {TITLES[shown]}
+                {shown === 'supply' ? (reqSub === 'leave' ? '지각비 면제 신청' : '비품 신청') : TITLES[shown]}
               </h1>
             )}
             {shown === 'pay' && <Pay data={data} picked={picks} setPicked={setPicked} onSend={send} />}
             {shown === 'schedule' && <Schedule today={data.today} go={schedGo} />}
             {shown === 'board' && data.board && <Board data={data} month={boardMonth} list={boardList} onMonth={showBoardMonth} />}
-            {shown === 'supply' && (
-              <>
-                <div className="tabs" role="tablist">
-                  {[['supply', '비품 청구', 'subSupply'], ['leave', '면제 신청', 'subLeave']].map(([id, text, tid]) => (
-                    <button key={id} type="button" role="tab" id={tid} aria-selected={reqSub === id} onClick={() => setReqSub(id)}>{text}</button>
-                  ))}
-                </div>
-                {reqSub === 'supply' ? <Supply data={data} run={run} /> : <Leave data={data} run={run} />}
-              </>
-            )}
+            {shown === 'supply' && (reqSub === 'supply' ? <Supply data={data} run={run} /> : <Leave data={data} run={run} />)}
             {shown === 'ledger' && <Ledger data={data} />}
             {shown === 'admin' && <Admin go={adminGo} today={data.today} onChanged={() => load(true)} />}
           </section>

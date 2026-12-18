@@ -1063,6 +1063,7 @@ create table if not exists events (
   remind     text[] not null default '{}',
   all_members boolean not null default true,       -- true: 구성원 전체 참여
   attendees  bigint[] not null default '{}',        -- all_members=false 일 때 참여자(members.seq)
+  remind_min int check (remind_min between 1 and 1440),
   created_at timestamptz not null default now(),
   check (day_to >= day_from),
   check (remind <@ array['day_before','same_day','hour_before']::text[]),
@@ -1070,6 +1071,9 @@ create table if not exists events (
 );
 alter table events add column if not exists all_members boolean not null default true;
 alter table events add column if not exists attendees bigint[] not null default '{}';
+alter table events add column if not exists remind_min int check (remind_min between 1 and 1440);  -- 시작 몇 분 전에 알릴지(직접 입력, 시간이 있는 일정만)
+-- 예전의 '1시간 전' 알림은 직접 입력 방식(60분 전)으로 옮깁니다.
+update events set remind_min = 60, remind = array_remove(remind, 'hour_before') where 'hour_before' = any(remind);
 create index if not exists events_day on events (day_from, day_to);
 alter table events enable row level security;
 revoke all on events from anon, authenticated;
@@ -1077,7 +1081,7 @@ revoke all on events from anon, authenticated;
 create or replace function _event_json(e events, me members) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object('id', e.id, 'title', e.title, 'kind', e.kind, 'from', e.day_from, 'to', e.day_to,
-    'time', to_char(e.time_start, 'HH24:MI'), 'place', e.place, 'memo', e.memo, 'remind', to_jsonb(e.remind),
+    'time', to_char(e.time_start, 'HH24:MI'), 'place', e.place, 'memo', e.memo, 'remind', to_jsonb(e.remind), 'remind_min', e.remind_min,
     'by', (select name from members where uid = e.uid), 'can', (e.uid = me.uid or me.is_admin),
     'all', e.all_members, 'mine', (e.all_members or me.seq = any(e.attendees)),
     'who', case when e.all_members then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('seq', m.seq, 'name', m.name) order by m.seq)
@@ -1108,7 +1112,7 @@ language plpgsql security definer set search_path = public as $$
 declare me members := _me(); today date := _now()::date;
 begin
   return coalesce((select jsonb_agg(_event_json(e, me) order by e.day_from, e.time_start nulls first, e.id)
-                     from events e where e.day_from between today and today + 1 and cardinality(e.remind) > 0
+                     from events e where e.day_from between today and today + 1 and (cardinality(e.remind) > 0 or e.remind_min is not null)
                        and (e.all_members or me.seq = any(e.attendees))), '[]'::jsonb);
 end $$;
 
@@ -1121,9 +1125,10 @@ begin
 end $$;
 
 drop function if exists event_save(bigint, text, text, date, date, text, text, text, text[]);
+drop function if exists event_save(bigint, text, text, date, date, text, text, text, text[], boolean, bigint[]);
 -- p_id 가 null 이면 새로 등록, 있으면 수정(본인 또는 관리자)
 create or replace function event_save(p_id bigint, p_title text, p_kind text, p_from date, p_to date, p_time text,
-                                      p_place text, p_memo text, p_remind text[], p_all boolean default true, p_attendees bigint[] default '{}') returns jsonb
+                                      p_place text, p_memo text, p_remind text[], p_all boolean default true, p_attendees bigint[] default '{}', p_remind_min int default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   me members := _me();
@@ -1147,8 +1152,11 @@ begin
     if p_time !~ '^([01]\d|2[0-3]):[0-5]\d$' then raise exception '시간 형식이 올바르지 않아요.'; end if;
     t := p_time::time;
   end if;
-  if not (rem <@ array['day_before','same_day','hour_before']::text[]) then raise exception '알림 종류가 올바르지 않아요.'; end if;
-  if 'hour_before' = any(rem) and t is null then raise exception '1시간 전 알림은 시간을 정해야 쓸 수 있어요.'; end if;
+  if not (rem <@ array['day_before','same_day']::text[]) then raise exception '알림 종류가 올바르지 않아요.'; end if;
+  if p_remind_min is not null then
+    if p_remind_min not between 1 and 1440 then raise exception '알림 시간은 1분~24시간 전까지 정할 수 있어요.'; end if;
+    if t is null then raise exception '직접 정하는 알림은 시간을 정해야 쓸 수 있어요.'; end if;
+  end if;
   rem := (select coalesce(array_agg(distinct x), '{}') from unnest(rem) x);
 
   p_all := coalesce(p_all, true);
@@ -1160,12 +1168,12 @@ begin
 
   if p_id is null then
     if (select count(*) from events where uid = me.uid and day_to >= today) >= 200 then raise exception '등록한 일정이 너무 많아요.'; end if;
-    insert into events (uid, title, kind, day_from, day_to, time_start, place, memo, remind, all_members, attendees)
-    values (me.uid, btrim(p_title), p_kind, p_from, p_to, t, btrim(coalesce(p_place, '')), btrim(coalesce(p_memo, '')), rem, p_all, who)
+    insert into events (uid, title, kind, day_from, day_to, time_start, place, memo, remind, all_members, attendees, remind_min)
+    values (me.uid, btrim(p_title), p_kind, p_from, p_to, t, btrim(coalesce(p_place, '')), btrim(coalesce(p_memo, '')), rem, p_all, who, p_remind_min)
     returning * into e;
   else
     update events set title = btrim(p_title), kind = p_kind, day_from = p_from, day_to = p_to, time_start = t,
-           place = btrim(coalesce(p_place, '')), memo = btrim(coalesce(p_memo, '')), remind = rem, all_members = p_all, attendees = who
+           place = btrim(coalesce(p_place, '')), memo = btrim(coalesce(p_memo, '')), remind = rem, all_members = p_all, attendees = who, remind_min = p_remind_min
      where id = p_id and (uid = me.uid or me.is_admin)
      returning * into e;
     if not found then raise exception '수정할 수 없는 일정이에요.'; end if;
@@ -1182,6 +1190,6 @@ begin
 end $$;
 
 revoke execute on function _event_json(events, members), event_month(text), event_notice(), event_members(),
-  event_save(bigint, text, text, date, date, text, text, text, text[], boolean, bigint[]), event_delete(bigint) from public, anon, authenticated;
+  event_save(bigint, text, text, date, date, text, text, text, text[], boolean, bigint[], int), event_delete(bigint) from public, anon, authenticated;
 grant execute on function event_month(text), event_notice(), event_members(),
-  event_save(bigint, text, text, date, date, text, text, text, text[], boolean, bigint[]), event_delete(bigint) to authenticated;
+  event_save(bigint, text, text, date, date, text, text, text, text[], boolean, bigint[], int), event_delete(bigint) to authenticated;

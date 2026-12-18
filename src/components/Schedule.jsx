@@ -1,10 +1,12 @@
 import {useCallback, useEffect, useState} from 'react';
 import {call} from '../api';
+import {useBack} from '../back';
 import {useWait} from '../Wait';
 
 export const KINDS = ['세미나', '학회', '마감', '회의', '회식', '기타'];
 export const KIND_COLOR = {세미나: '#2563eb', 학회: '#7c3aed', 마감: '#e5484d', 회의: '#16a34a', 회식: '#f59e0b', 기타: '#94a3b8'};
-export const REMIND = [['day_before', '하루 전'], ['same_day', '당일'], ['hour_before', '1시간 전']];
+export const REMIND = [['day_before', '하루 전'], ['same_day', '당일']];
+export const leadText = m => (m % 60 === 0 ? `${m / 60}시간` : `${m}분`);
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 
 const pad = n => String(n).padStart(2, '0');
@@ -19,7 +21,7 @@ export const dayLabel = s => {
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})`;
 };
 const range = e => (e.from === e.to ? dayLabel(e.from) : `${dayLabel(e.from)} ~ ${dayLabel(e.to)}`);
-const remindText = list => REMIND.filter(([k]) => list.includes(k)).map(([, t]) => t).join(' · ');
+const remindText = e => [...REMIND.filter(([k]) => e.remind.includes(k)).map(([, t]) => t), ...(e.remind_min ? [`${leadText(e.remind_min)} 전`] : [])].join(' · ');
 
 function Chip({on, color, children, ...p}) {
   return (
@@ -38,10 +40,12 @@ function EventForm({init, onClose, onSaved}) {
 
   const save = async e => {
     e.preventDefault();
+    const lead = f.useTime && f.custom ? Math.round(Number(f.num) * (f.unit === '시간' ? 60 : 1)) : null;
+    if (f.useTime && f.custom && !(lead >= 1 && lead <= 1440)) { alert('알림 시간은 1분~24시간 사이로 입력해 주세요.'); return; }
     const done = wait('저장 중…');
     try {
       await call('event_save', {id: f.id || null, title: f.title, kind: f.kind, from: f.from, to: f.to || f.from, time: f.useTime ? f.time : '', place: f.place, memo: f.memo,
-        remind: f.useTime ? f.remind : f.remind.filter(r => r !== 'hour_before'), all: f.all || f.who.length === 0 || f.who.length === people.length, attendees: f.all ? [] : f.who});
+        remind: f.remind, remind_min: lead, all: f.all || f.who.length === 0 || f.who.length === people.length, attendees: f.all ? [] : f.who});
       onSaved(f.from);
     } catch (er) { alert(er.message); } finally { done(); }
   };
@@ -74,12 +78,17 @@ function EventForm({init, onClose, onSaved}) {
         </div>
         <div className="small" style={{margin: '6px 2px 2px'}}>알림 (모든 구성원에게 알려요)</div>
         <div className="chips">
-          {REMIND.map(([k, t]) => {
-            const off = k === 'hour_before' && !f.useTime;
-            return <Chip key={k} on={f.remind.includes(k) && !off} color="#2563eb" disabled={off} onClick={() => toggleRemind(k)}>{t}</Chip>;
-          })}
+          {REMIND.map(([k, t]) => <Chip key={k} on={f.remind.includes(k)} color="#2563eb" onClick={() => toggleRemind(k)}>{t}</Chip>)}
+          <Chip on={f.custom && f.useTime} color="#2563eb" disabled={!f.useTime} id="evCustom" onClick={() => setF(x => ({...x, custom: !x.custom}))}>직접 입력</Chip>
         </div>
-        {!f.useTime && <p className="small" style={{margin: '4px 2px'}}>1시간 전 알림은 시간을 지정하면 쓸 수 있어요.</p>}
+        {f.custom && f.useTime && (
+          <div className="row">
+            <input id="evLead" type="number" inputMode="numeric" min="1" max="1440" required value={f.num} onChange={set('num')} />
+            <select id="evUnit" value={f.unit} onChange={set('unit')} style={{maxWidth: 110}}><option>분</option><option>시간</option></select>
+            <span style={{whiteSpace: 'nowrap', fontWeight: 600}}>전에 알림</span>
+          </div>
+        )}
+        {!f.useTime && <p className="small" style={{margin: '4px 2px'}}>직접 입력은 시간을 지정하면 쓸 수 있어요. (예: 30분 전, 2시간 전)</p>}
         <button type="submit" className="primary" id="evSave">저장</button>
         {f.id && <button type="button" className="danger-btn" onClick={del}>삭제</button>}
       </form>
@@ -98,7 +107,7 @@ function EventCard({e, onEdit}) {
         {e.place && <div className="small">📍 {e.place}</div>}
         {e.memo && <div className="small evmemo">{e.memo}</div>}
         <div className="small">👥 {e.all ? '전체 참여' : e.who.map(w => w.name).join(', ')}{!e.all && e.mine && <span className="minetag">내 일정</span>}</div>
-        <div className="small">{e.by} 님이 등록{e.remind.length > 0 && ` · 알림 ${remindText(e.remind)}`}</div>
+        <div className="small">{e.by} 님이 등록{(e.remind.length > 0 || e.remind_min) && ` · 알림 ${remindText(e)}`}</div>
       </div>
       {e.can && <button type="button" className="sm evedit" onClick={() => onEdit(e)}>수정</button>}
     </div>
@@ -112,6 +121,7 @@ export default function Schedule({today, go}) {
   const [sel, setSel] = useState(today);
   const [form, setForm] = useState(null);
   const [mineOnly, setMineOnly] = useState(false);
+  useBack(!!form, () => setForm(null));
 
   const load = useCallback(m => {
     const done = wait('불러오는 중…');
@@ -122,8 +132,8 @@ export default function Schedule({today, go}) {
     if (go?.day) { setMonth(go.day.slice(0, 7)); setSel(go.day); }
   }, [go]);
 
-  const blank = day => ({id: null, title: '', kind: '세미나', from: day, to: day, useTime: false, time: '14:00', place: '', memo: '', remind: ['day_before'], all: true, who: []});
-  const edit = e => setForm({id: e.id, title: e.title, kind: e.kind, from: e.from, to: e.to, useTime: !!e.time, time: e.time || '14:00', place: e.place, memo: e.memo, remind: e.remind, all: e.all, who: (e.who || []).map(w => w.seq)});
+  const blank = day => ({id: null, title: '', kind: '세미나', from: day, to: day, useTime: false, time: '14:00', place: '', memo: '', remind: ['day_before'], custom: false, num: 1, unit: '시간', all: true, who: []});
+  const edit = e => setForm({id: e.id, title: e.title, kind: e.kind, from: e.from, to: e.to, useTime: !!e.time, time: e.time || '14:00', place: e.place, memo: e.memo, remind: e.remind, custom: !!e.remind_min, num: e.remind_min ? (e.remind_min % 60 === 0 ? e.remind_min / 60 : e.remind_min) : 1, unit: e.remind_min && e.remind_min % 60 === 0 ? '시간' : e.remind_min ? '분' : '시간', all: e.all, who: (e.who || []).map(w => w.seq)});
   const saved = day => { setForm(null); setSel(day); const m = day.slice(0, 7); if (m === month) load(month); else setMonth(m); };
 
   const [y, mo] = month.split('-').map(Number);

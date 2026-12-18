@@ -156,3 +156,5 @@ p.authinfo{margin:0 4px 12px;text-align:center;font-size:14.5px;color:var(--dang
 label.check{display:flex;align-items:center;gap:10px;margin:8px 2px;font-weight:600}
 .danger-btn{width:100%;margin:8px 0 0;padding:14px;border-radius:14px;background:#fdecec;color:var(--danger);font-weight:700}
 .minetag{margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--primary-d);font-size:11px;font-weight:700}
+
+.toast{position:fixed;z-index:30;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:12px 20px;border-radius:999px;background:#191f28e6;color:#fff;font-size:14px;font-weight:600;white-space:nowrap;animation:fade .15s ease}

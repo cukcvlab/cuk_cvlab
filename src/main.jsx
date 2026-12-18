@@ -1,7 +1,10 @@
 import {createRoot} from 'react-dom/client';
 import App from './App';
 import {WaitProvider} from './Wait';
+import {installBack} from './back';
 import './styles.css';
+
+installBack();
 
 createRoot(document.getElementById('root')).render(
   <WaitProvider>

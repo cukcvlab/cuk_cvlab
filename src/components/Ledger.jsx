@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 import {call, receiptUrl, uploadReceipt} from '../api';
+import {useBack} from '../back';
 import {won} from '../format';
 import {useWait} from '../Wait';
 
@@ -26,6 +27,8 @@ export default function Ledger({data}) {
     try { setS(await call('ledger_state', {month: m})); } catch (e) { alert(e.message); } finally { done(); }
   };
   useEffect(() => { load(month); }, [month]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  useBack(!!view, () => setView(v => { if (v) URL.revokeObjectURL(v); return ''; }));
 
   if (!s) return <div id="ledger" />;
   const now = data.today.slice(0, 7);
