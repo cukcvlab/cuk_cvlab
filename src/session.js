@@ -34,3 +34,13 @@ export function setSeen(map) {
     localStorage.setItem('cvlab.seen', JSON.stringify(all));
   } catch {}
 }
+
+// 일정 알림: 사용자가 이미 확인한 알림 {일정id:알림종류}
+export const getEvSeen = () => (read('evseen') || {})[getSession()?.uid] || {};
+export function setEvSeen(map) {
+  try {
+    const all = read('evseen') || {};
+    all[getSession()?.uid] = map;
+    localStorage.setItem('cvlab.evseen', JSON.stringify(all));
+  } catch {}
+}

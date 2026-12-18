@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {call, signIn, signUp, signOut, sendRecovery, setNewPassword, consumeAuthHash} from './api';
 import {position} from './geo';
-import {getSeen, getSession, lastView, saveView, setSeen} from './session';
+import {getEvSeen, getSeen, getSession, lastView, saveView, setEvSeen, setSeen} from './session';
 import {chooseMonth, homeOf, todayText, total, won} from './format';
 import {useWait} from './Wait';
 import {LoginForm, JoinForm, SentNotice, ForgotForm, NewPasswordForm} from './components/Auth';
@@ -10,14 +10,16 @@ import Pay from './components/Pay';
 import Board from './components/Board';
 import Supply from './components/Supply';
 import Admin from './components/Admin';
+import Schedule from './components/Schedule';
 import MyStats from './components/MyStats';
 import Notices from './components/Notices';
 import Icon, {Logo} from './components/Icons';
 import Leave from './components/Leave';
 import Ledger from './components/Ledger';
 
-const TABS = [['records', '홈', 'tabRecords', 'home'], ['pay', '납부', 'tabPay', 'pay'], ['board', '출석', 'tabBoard', 'users'], ['supply', '신청', 'tabSupply', 'request'], ['ledger', '장부', 'tabLedger', 'ledger'], ['admin', '관리', 'tabAdmin', 'admin']];
-const TITLES = {pay: '납부', board: '출석', supply: '신청', ledger: '연구실 장부', admin: '관리'};
+const TABS = [['records', '홈', 'tabRecords', 'home'], ['pay', '납부', 'tabPay', 'pay'], ['board', '출석', 'tabBoard', 'users'], ['schedule', '일정', 'tabSchedule', 'calendar'], ['supply', '신청', 'tabSupply', 'request'], ['ledger', '장부', 'tabLedger', 'ledger'], ['admin', '관리', 'tabAdmin', 'admin']];
+const PERSONAL = ['pay', 'supply'];  // 개인 메뉴(프로필)로 옮긴 화면
+const TITLES = {pay: '지각비 납부', board: '출석', schedule: '일정', supply: '비품·면제 신청', ledger: '연구실 장부', admin: '관리'};
 const tabOf = hash => (TABS.some(t => t[0] === hash) ? hash : 'records');
 const authEvent = consumeAuthHash();  // 메일 링크(#access_token=...)로 들어왔다면 로그인 정보를 받아 둠
 const cached = lastView();
@@ -45,13 +47,16 @@ export default function App() {
   useEffect(() => {
     if (!bell && !menu) return;
     const h = e => {
-      if (e.target.closest('.popover, #bell, .avatar')) return;
+      if (e.target.closest('.popover, .bsheet, #bell, .avatar')) return;
       setBell(false); setMenu(false);
     };
     document.addEventListener('pointerdown', h);
     return () => document.removeEventListener('pointerdown', h);
   }, [bell, menu]);
   const [reqSub, setReqSub] = useState('supply');  // 신청 탭: 비품 청구 / 면제 신청
+  const [evNotice, setEvNotice] = useState([]);  // 오늘·내일 시작하는 일정(알림용)
+  const [evSeen, setEvSeenState] = useState(() => getEvSeen());
+  const [schedGo, setSchedGo] = useState({day: '', n: 0});
   const [adminGo, setAdminGo] = useState({sec: '', n: 0});  // 알림에서 관리 탭의 특정 항목으로 바로 이동
   const busy = useRef(false);
   const year = useRef('');  // 화면에서 보고 있는 연도 (빈 값이면 올해)
@@ -101,6 +106,7 @@ export default function App() {
       setScreen(x => (x === 'newpw' ? x : 'main'));  // 새 비밀번호를 정하는 중이면 그대로 둡니다.
       setReady(true);
       if (s.year === s.today.slice(0, 4)) saveView(s);
+      setEvSeenState(getEvSeen()); call('event_notice', {}).then(setEvNotice).catch(() => setEvNotice([]));  // 일정 SQL을 아직 안 돌렸어도 앱은 그대로 동작
     } catch (e) {
       setInfo(e.message);
       if (e.loggedOut) {
@@ -237,6 +243,7 @@ export default function App() {
   useEffect(() => {  // 처음 쓰는 브라우저에서는 지난 일을 알림으로 띄우지 않고 현재 상태만 기록합니다.
     if (data?.supplies && seen === null) markSeen([...data.supplies, ...(data.leaves || []).map(l => ({id: 'L' + l.id, status: l.status}))]);
   }, [data, seen, markSeen]);
+  const nowHM = clock.slice(0, 5);
   const notices = useMemo(() => {
     if (!data || !seen) return [];
     const out = [];
@@ -256,8 +263,24 @@ export default function App() {
     if (data.admin && data.todo?.leave > 0) out.push({key: 'tl', text: `처리할 면제 신청 ${data.todo.leave}건`, onOpen: () => { setAdminGo(g => ({sec: 'leave', n: g.n + 1})); setTab('admin'); }});
     if (data.admin && data.todo?.supply > 0) out.push({key: 'ts', text: `처리할 비품 요청 ${data.todo.supply}건`, onOpen: () => { setAdminGo(g => ({sec: 'supply', n: g.n + 1})); setTab('admin'); }});
     if (data.admin && data.todo?.pay > 0) out.push({key: 'tp', text: `납부 확인 대기 ${data.todo.pay}건`, onOpen: () => { setAdminGo(g => ({sec: 'pay', n: g.n + 1})); setTab('admin'); }});
+    // 일정 알림: 일정을 등록할 때 고른 시점(하루 전·당일·1시간 전)에 한 번 떠요. 확인하면 사라져요.
+    const nowMin = Number(nowHM.slice(0, 2)) * 60 + Number(nowHM.slice(3, 5));
+    const tomorrow = new Date(new Date(data.today + 'T00:00:00').getTime() + 864e5).toLocaleDateString('en-CA');
+    evNotice.forEach(e => {
+      const t = e.time ? Number(e.time.slice(0, 2)) * 60 + Number(e.time.slice(3, 5)) : null;
+      const rules = [
+        ['hour_before', e.from === data.today && t !== null && nowMin >= t - 60 && nowMin < t, `1시간 뒤 ${e.time}에 '${e.title}' 일정이 있어요`],
+        ['same_day', e.from === data.today, `오늘 '${e.title}' 일정이 있어요${e.time ? ` (${e.time})` : ''}`],
+        ['day_before', e.from === tomorrow || (e.from === data.today && (t === null || nowMin < t)), e.from === tomorrow ? `내일 '${e.title}' 일정이 있어요${e.time ? ` (${e.time})` : ''}` : `오늘 '${e.title}' 일정이 있어요${e.time ? ` (${e.time})` : ''}`]
+      ];
+      const hit = rules.find(([k, active]) => active && e.remind.includes(k) && evSeen[e.id + ':' + k] !== e.from);
+      if (!hit) return;
+      const key = e.id + ':' + hit[0];
+      const dismiss = () => { const next = {...evSeen, [key]: e.from}; setEvSeen(next); setEvSeenState(next); };
+      out.push({key: 'ev' + key, text: hit[2], onOpen: () => { dismiss(); setSchedGo(g => ({day: e.from, n: g.n + 1})); setTab('schedule'); }, onDismiss: dismiss});
+    });
     return out;
-  }, [data, seen, markSeen]);
+  }, [data, seen, markSeen, evNotice, evSeen, nowHM]);
 
   const rec = home?.rec;
   const night = !!home?.night;
@@ -281,11 +304,31 @@ export default function App() {
             </div>
           </header>
           {menu && (
-            <div className="popover" id="menu">
-              <div className="who"><b>{data.name}</b>{data.admin ? '관리자' : '구성원'}</div>
-              <button id="myStatsBtn" onClick={() => { setMenu(false); setMyStats(true); }}>출석 통계</button>
-              <button id="out" onClick={logout}>로그아웃</button>
-            </div>
+            <>
+              <div className="scrim" onClick={() => setMenu(false)} />
+              <div className="bsheet" id="menu" role="dialog" aria-label="내 정보">
+                <div className="grab" />
+                <div className="profile">
+                  <span className="bigavatar">{data.name.slice(0, 1)}</span>
+                  <div><b>{data.name}</b><span className="role">{data.admin ? '관리자' : '구성원'}</span></div>
+                </div>
+                <div className="rows">
+                  <button type="button" id="payBtn" className="row2" onClick={() => openTab('pay')}>
+                    <Icon name="pay" size={22} /><span>지각비 납부</span>
+                    {data.unpaid.length > 0 && <em className="pill">{data.unpaid.length}</em>}<Icon name="chevron" size={18} />
+                  </button>
+                  <button type="button" id="supplyBtn" className="row2" onClick={() => openTab('supply')}>
+                    <Icon name="request" size={22} /><span>비품·면제 신청</span><Icon name="chevron" size={18} />
+                  </button>
+                  <button type="button" id="myStatsBtn" className="row2" onClick={() => { setMenu(false); setMyStats(true); }}>
+                    <Icon name="chart" size={22} /><span>출석 통계</span><Icon name="chevron" size={18} />
+                  </button>
+                  <button type="button" id="out" className="row2 danger" onClick={logout}>
+                    <Icon name="logout" size={22} /><span>로그아웃</span>
+                  </button>
+                </div>
+              </div>
+            </>
           )}
           {myStats && <MyStats onClose={() => setMyStats(false)} />}
           <section id="main">
@@ -310,8 +353,14 @@ export default function App() {
                 <Records data={data} month={month || chooseMonth(data, '')} onMonth={changeMonth} />
               </>
             )}
-            {shown !== 'records' && <h1 className="pagetitle">{TITLES[shown]}</h1>}
+            {shown !== 'records' && (
+              <h1 className="pagetitle">
+                {PERSONAL.includes(shown) && <button type="button" id="pageBack" className="iconbtn" aria-label="뒤로" onClick={() => openTab('records')}>←</button>}
+                {TITLES[shown]}
+              </h1>
+            )}
             {shown === 'pay' && <Pay data={data} picked={picks} setPicked={setPicked} onSend={send} />}
+            {shown === 'schedule' && <Schedule today={data.today} go={schedGo} />}
             {shown === 'board' && data.board && <Board data={data} month={boardMonth} list={boardList} onMonth={showBoardMonth} />}
             {shown === 'supply' && (
               <>
@@ -327,7 +376,7 @@ export default function App() {
             {shown === 'admin' && <Admin go={adminGo} today={data.today} onChanged={() => load(true)} />}
           </section>
           <nav className="bottombar" role="tablist">
-            {TABS.filter(([id]) => id !== 'admin' || data.admin).map(([id, text, tid, icon]) => (
+            {TABS.filter(([id]) => !PERSONAL.includes(id) && (id !== 'admin' || data.admin)).map(([id, text, tid, icon]) => (
               <button key={id} type="button" role="tab" id={tid} aria-selected={shown === id} onClick={() => openTab(id)}>
                 <Icon name={icon} size={24} />{text}
               </button>
