@@ -1,0 +1,13 @@
+body{font-family:system-ui,sans-serif;max-width:420px;margin:0 auto;padding:24px;background:#f6f8fb;color:#1c2430;text-align:center}
+#clock{font-size:52px;font-weight:700}
+button,input{font:inherit;font-size:18px;box-sizing:border-box;width:100%;padding:14px;margin:6px 0;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:inherit}
+#go{font-size:30px;padding:36px;background:#1d4ed8;color:#fff;border:0}#go small{display:block;font-size:16px;margin-top:8px}#go:disabled{background:#94a3b8}
+label input{width:auto;margin-right:6px}
+select{font:inherit;font-size:18px;padding:8px;border-radius:10px}
+.stats{display:grid;grid-template-columns:1fr 2fr 1.3fr;gap:6px;margin:12px 0}.stats div{background:#fff;border-radius:12px;padding:12px 4px}.stats b{display:block;font-size:17px;margin-top:4px;white-space:nowrap}
+#paylist input{width:22px;height:22px;margin:0}#paylist tr.pick{cursor:pointer}#paylist tr.unpaid{background:#fde6e6}#paylist tr.on{background:#f9cccc}
+#payform{background:#fff;border:2px solid #1d4ed8;border-radius:12px;padding:12px;margin-top:8px}#payform a{display:block;word-break:break-all;margin:8px 0}button:disabled{opacity:.5}@keyframes spin{to{transform:rotate(360deg)}}
+table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px 4px;border-bottom:1px solid #e2e8f0}tr.late{background:#fde6e6}tr.paid{background:#dcf5e3}.tabs{display:flex;gap:6px;margin:16px 0 8px}.tabs button{margin:0;padding:12px 4px;font-size:16px;white-space:nowrap}.tabs button[aria-selected=true]{background:#1d4ed8;color:#fff;border-color:#1d4ed8}p{white-space:pre-line}[hidden]{display:none!important}
+body{position:relative}#out{position:absolute;top:8px;right:10px;width:auto;margin:0;padding:6px 10px;font-size:13px;border-radius:8px}
+#wait{position:fixed;inset:0;z-index:10;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#f6f8fbd9;font-size:24px;font-weight:700;touch-action:none}#wait::before{content:'';width:56px;height:56px;border:6px solid #1d4ed8;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+.primary{background:#1d4ed8;color:#fff;border:0}button.link{background:none;border:0;text-decoration:underline;color:#1d4ed8}
