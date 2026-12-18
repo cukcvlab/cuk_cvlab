@@ -1064,6 +1064,7 @@ create table if not exists events (
   all_members boolean not null default true,       -- true: 구성원 전체 참여
   attendees  bigint[] not null default '{}',        -- all_members=false 일 때 참여자(members.seq)
   remind_min int check (remind_min between 1 and 1440),
+  series     uuid,
   created_at timestamptz not null default now(),
   check (day_to >= day_from),
   check (remind <@ array['day_before','same_day','hour_before']::text[]),
@@ -1071,17 +1072,19 @@ create table if not exists events (
 );
 alter table events add column if not exists all_members boolean not null default true;
 alter table events add column if not exists attendees bigint[] not null default '{}';
+alter table events add column if not exists series uuid;  -- 반복 일정은 같은 series 값을 공유합니다.
 alter table events add column if not exists remind_min int check (remind_min between 1 and 1440);  -- 시작 몇 분 전에 알릴지(직접 입력, 시간이 있는 일정만)
 -- 예전의 '1시간 전' 알림은 직접 입력 방식(60분 전)으로 옮깁니다.
 update events set remind_min = 60, remind = array_remove(remind, 'hour_before') where 'hour_before' = any(remind);
 create index if not exists events_day on events (day_from, day_to);
+create index if not exists events_series on events (series) where series is not null;
 alter table events enable row level security;
 revoke all on events from anon, authenticated;
 
 create or replace function _event_json(e events, me members) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object('id', e.id, 'title', e.title, 'kind', e.kind, 'from', e.day_from, 'to', e.day_to,
-    'time', to_char(e.time_start, 'HH24:MI'), 'place', e.place, 'memo', e.memo, 'remind', to_jsonb(e.remind), 'remind_min', e.remind_min,
+    'time', to_char(e.time_start, 'HH24:MI'), 'place', e.place, 'memo', e.memo, 'remind', to_jsonb(e.remind), 'remind_min', e.remind_min, 'repeat', (e.series is not null),
     'by', (select name from members where uid = e.uid), 'can', (e.uid = me.uid or me.is_admin),
     'all', e.all_members, 'mine', (e.all_members or me.seq = any(e.attendees)),
     'who', case when e.all_members then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('seq', m.seq, 'name', m.name) order by m.seq)
@@ -1102,7 +1105,10 @@ begin
     'events', coalesce((select jsonb_agg(_event_json(e, me) order by e.day_from, e.time_start nulls first, e.id)
                           from events e where e.day_from < m1 and e.day_to >= m0), '[]'::jsonb),
     'upcoming', coalesce((select jsonb_agg(_event_json(e, me) order by e.day_from, e.time_start nulls first, e.id) from (
-                  select * from events where day_to >= today order by day_from, time_start nulls first, id limit 5) e), '[]'::jsonb),
+                  select * from (
+                    select distinct on (coalesce(series::text, id::text)) * from events where day_to >= today
+                     order by coalesce(series::text, id::text), day_from, time_start nulls first, id) d
+                   order by day_from, time_start nulls first, id limit 5) e), '[]'::jsonb),
     'holidays', coalesce((select jsonb_agg(jsonb_build_object('day', day, 'name', name)) from holidays where day >= m0 and day < m1), '[]'::jsonb));
 end $$;
 
@@ -1116,6 +1122,11 @@ begin
                        and (e.all_members or me.seq = any(e.attendees))), '[]'::jsonb);
 end $$;
 
+drop function if exists event_save(bigint, text, text, date, date, text, text, text, text[]);
+drop function if exists event_save(bigint, text, text, date, date, text, text, text, text[], boolean, bigint[]);
+drop function if exists event_save(bigint, text, text, date, date, text, text, text, text[], boolean, bigint[], int);
+drop function if exists event_delete(bigint);
+
 -- 참여자 후보(활성 구성원)
 create or replace function event_members() returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -1124,11 +1135,13 @@ begin
   return coalesce((select jsonb_agg(jsonb_build_object('seq', seq, 'name', name, 'me', uid = me.uid) order by seq) from members where active), '[]'::jsonb);
 end $$;
 
-drop function if exists event_save(bigint, text, text, date, date, text, text, text, text[]);
-drop function if exists event_save(bigint, text, text, date, date, text, text, text, text[], boolean, bigint[]);
--- p_id 가 null 이면 새로 등록, 있으면 수정(본인 또는 관리자)
+/* 일정 등록·수정
+   p_id null  : 새로 등록. p_repeat 가 있으면 반복 일정으로 한꺼번에 등록
+                p_repeat = {"unit":"day|week|month|year","every":1,"weekdays":[1,3],"until":"2027-03-01","count":10}
+   p_id 있음  : 수정(본인 또는 관리자). 반복 일정이면 p_scope = one(이 일정만) | following(이 일정과 이후) | all(전체) */
 create or replace function event_save(p_id bigint, p_title text, p_kind text, p_from date, p_to date, p_time text,
-                                      p_place text, p_memo text, p_remind text[], p_all boolean default true, p_attendees bigint[] default '{}', p_remind_min int default null) returns jsonb
+                                      p_place text, p_memo text, p_remind text[], p_all boolean default true, p_attendees bigint[] default '{}',
+                                      p_remind_min int default null, p_scope text default 'one', p_repeat jsonb default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   me members := _me();
@@ -1136,7 +1149,9 @@ declare
   t time(0);
   rem text[] := coalesce(p_remind, '{}');
   who bigint[] := '{}';
-  e events;
+  e events; old events;
+  dur int; delta int;
+  unit text; every int; until date; cnt int; lim date; wds int[]; ds date[] := '{}'; d date; k int := 0; ws date; w int; sid uuid;
 begin
   if btrim(coalesce(p_title, '')) = '' then raise exception '제목을 입력해 주세요.'; end if;
   if char_length(btrim(p_title)) > 60 then raise exception '제목은 60자까지 쓸 수 있어요.'; end if;
@@ -1165,31 +1180,91 @@ begin
     if cardinality(who) = 0 then raise exception '참여자를 한 명 이상 골라 주세요.'; end if;
     if cardinality(who) <> (select count(distinct x) from unnest(p_attendees) x) then raise exception '참여자 목록이 올바르지 않아요.'; end if;
   end if;
+  dur := p_to - p_from;
 
   if p_id is null then
-    if (select count(*) from events where uid = me.uid and day_to >= today) >= 200 then raise exception '등록한 일정이 너무 많아요.'; end if;
-    insert into events (uid, title, kind, day_from, day_to, time_start, place, memo, remind, all_members, attendees, remind_min)
-    values (me.uid, btrim(p_title), p_kind, p_from, p_to, t, btrim(coalesce(p_place, '')), btrim(coalesce(p_memo, '')), rem, p_all, who, p_remind_min)
-    returning * into e;
+    -- 반복 날짜 만들기
+    if p_repeat is null then
+      ds := array[p_from];
+    else
+      unit := p_repeat->>'unit';
+      every := coalesce(nullif(p_repeat->>'every', '')::int, 1);
+      until := nullif(p_repeat->>'until', '')::date;
+      cnt := nullif(p_repeat->>'count', '')::int;
+      if unit is null or unit not in ('day','week','month','year') then raise exception '반복 주기를 골라 주세요.'; end if;
+      if every not between 1 and 99 then raise exception '반복 간격은 1~99 사이로 입력해 주세요.'; end if;
+      if until is null and cnt is null then raise exception '반복이 끝나는 시점을 정해 주세요.'; end if;
+      if cnt is not null and cnt not between 2 and 100 then raise exception '반복 횟수는 2~100번 사이로 입력해 주세요.'; end if;
+      if until is not null and until < p_from then raise exception '반복 종료일이 시작일보다 빠를 수 없어요.'; end if;
+      lim := least(coalesce(until, today + 800), today + 800);
+      wds := array(select distinct x::int from jsonb_array_elements_text(coalesce(p_repeat->'weekdays', '[]'::jsonb)) x order by 1);
+      if cardinality(wds) = 0 then wds := array[extract(dow from p_from)::int]; end if;
+      if exists (select 1 from unnest(wds) x where x not between 0 and 6) then raise exception '요일이 올바르지 않아요.'; end if;
+      loop
+        exit when k > 400 or cardinality(ds) > 100 or (cnt is not null and cardinality(ds) >= cnt);
+        if unit = 'week' then
+          ws := (p_from - extract(dow from p_from)::int) + 7 * every * k;
+          exit when ws > lim;
+          foreach w in array wds loop
+            d := ws + w;
+            if d >= p_from and d <= lim and (cnt is null or cardinality(ds) < cnt) then ds := ds || d; end if;
+          end loop;
+        else
+          d := case unit when 'day' then p_from + every * k
+                         when 'month' then (p_from + make_interval(months => every * k))::date
+                         else (p_from + make_interval(years => every * k))::date end;
+          exit when d > lim;
+          ds := ds || d;
+        end if;
+        k := k + 1;
+      end loop;
+      if cardinality(ds) > 100 then raise exception '반복은 최대 100번까지 등록할 수 있어요.'; end if;
+      if cardinality(ds) = 0 then raise exception '반복 조건에 맞는 날짜가 없어요.'; end if;
+    end if;
+
+    if (select count(*) from events where uid = me.uid and day_to >= today) + cardinality(ds) > 400 then raise exception '등록한 일정이 너무 많아요.'; end if;
+    sid := case when cardinality(ds) > 1 then gen_random_uuid() else null end;
+    insert into events (uid, title, kind, day_from, day_to, time_start, place, memo, remind, all_members, attendees, remind_min, series)
+    select me.uid, btrim(p_title), p_kind, x, x + dur, t, btrim(coalesce(p_place, '')), btrim(coalesce(p_memo, '')), rem, p_all, who, p_remind_min, sid
+      from unnest(ds) x;
+    select * into e from events where uid = me.uid and day_from = ds[1] and title = btrim(p_title) order by id desc limit 1;
   else
-    update events set title = btrim(p_title), kind = p_kind, day_from = p_from, day_to = p_to, time_start = t,
-           place = btrim(coalesce(p_place, '')), memo = btrim(coalesce(p_memo, '')), remind = rem, all_members = p_all, attendees = who, remind_min = p_remind_min
-     where id = p_id and (uid = me.uid or me.is_admin)
-     returning * into e;
+    select * into old from events where id = p_id and (uid = me.uid or me.is_admin);
     if not found then raise exception '수정할 수 없는 일정이에요.'; end if;
+    if p_scope is null or p_scope not in ('one','following','all') then raise exception '수정 범위가 올바르지 않아요.'; end if;
+    if old.series is null or p_scope = 'one' then
+      update events set title = btrim(p_title), kind = p_kind, day_from = p_from, day_to = p_to, time_start = t,
+             place = btrim(coalesce(p_place, '')), memo = btrim(coalesce(p_memo, '')), remind = rem, all_members = p_all, attendees = who, remind_min = p_remind_min
+       where id = p_id returning * into e;
+    else
+      delta := p_from - old.day_from;
+      update events set title = btrim(p_title), kind = p_kind, day_from = day_from + delta, day_to = day_from + delta + dur, time_start = t,
+             place = btrim(coalesce(p_place, '')), memo = btrim(coalesce(p_memo, '')), remind = rem, all_members = p_all, attendees = who, remind_min = p_remind_min
+       where series = old.series and (p_scope = 'all' or day_from >= old.day_from);
+      select * into e from events where id = p_id;
+    end if;
   end if;
   return _event_json(e, me);
 end $$;
 
-create or replace function event_delete(p_id bigint) returns void
+-- 삭제: 반복 일정이면 p_scope = one(이 일정만) | following(이 일정과 이후) | all(전체)
+create or replace function event_delete(p_id bigint, p_scope text default 'one') returns void
 language plpgsql security definer set search_path = public as $$
-declare me members := _me();
+declare me members := _me(); e events;
 begin
-  delete from events where id = p_id and (uid = me.uid or me.is_admin);
+  select * into e from events where id = p_id and (uid = me.uid or me.is_admin);
   if not found then raise exception '삭제할 수 없는 일정이에요.'; end if;
+  if p_scope is null or p_scope not in ('one','following','all') then raise exception '삭제 범위가 올바르지 않아요.'; end if;
+  if e.series is null or p_scope = 'one' then
+    delete from events where id = p_id;
+  elsif p_scope = 'following' then
+    delete from events where series = e.series and day_from >= e.day_from;
+  else
+    delete from events where series = e.series;
+  end if;
 end $$;
 
 revoke execute on function _event_json(events, members), event_month(text), event_notice(), event_members(),
-  event_save(bigint, text, text, date, date, text, text, text, text[], boolean, bigint[], int), event_delete(bigint) from public, anon, authenticated;
+  event_save(bigint, text, text, date, date, text, text, text, text[], boolean, bigint[], int, text, jsonb), event_delete(bigint, text) from public, anon, authenticated;
 grant execute on function event_month(text), event_notice(), event_members(),
-  event_save(bigint, text, text, date, date, text, text, text, text[], boolean, bigint[], int), event_delete(bigint) to authenticated;
+  event_save(bigint, text, text, date, date, text, text, text, text[], boolean, bigint[], int, text, jsonb), event_delete(bigint, text) to authenticated;

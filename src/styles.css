@@ -128,15 +128,18 @@ p.authinfo{margin:0 4px 12px;text-align:center;font-size:14.5px;color:var(--dang
 
 /* 일정(달력) */
 .calbox{padding:12px 8px 10px}
-.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:0}
 .calgrid.head span{padding:4px 0 8px;text-align:center;font-size:12px;font-weight:600;color:var(--sub)}
 .sun{color:var(--danger)}.sat{color:#3b82f6}.calgrid.head .sat{color:#3b82f6}
-.cal{display:flex;flex-direction:column;align-items:center;gap:2px;height:48px;margin:0;padding:5px 0 0;border-radius:14px;background:none;font-weight:600;color:var(--text)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);column-gap:0;row-gap:0}
+.cal{display:flex;flex-direction:column;align-items:center;gap:2px;height:auto;margin:0;padding:3px 0 0;border-radius:14px;background:none;font-weight:600;color:var(--text)}
 .cal.sun{color:var(--danger)}.cal.sat{color:#3b82f6}
 .cal em{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-style:normal;font-size:15px}
 .cal.today em{background:var(--soft);color:var(--primary-d);font-weight:800}
 .cal.sel em{background:var(--primary);color:#fff}
-.cal i{display:flex;gap:3px;height:5px}.cal u{display:block;width:5px;height:5px;border-radius:50%}
+.cal i{display:flex;gap:3px;height:12px;align-items:center;margin-top:auto;padding-bottom:2px}.cal i b{font-style:normal;font-size:10px;font-weight:700;color:var(--sub);line-height:1}
+.bar{align-self:center;z-index:1;pointer-events:none;margin:0 2px;padding:0 6px;height:14px;line-height:14px;border-radius:7px;font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--c) 18%,#fff);color:color-mix(in srgb,var(--c) 78%,#000)}
+.bar.cl{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}.bar.cr{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}.cal u{display:block;width:5px;height:5px;border-radius:50%}
 .calbox .legend{justify-content:center;margin-top:8px}
 .daytitle{margin:18px 4px 8px;font-size:16px}
 .evcard{position:relative;display:flex;gap:12px;margin:8px 0;padding:14px 14px 14px 0;overflow:hidden;border-radius:var(--r);background:#fff;box-shadow:var(--shadow)}
@@ -166,3 +169,13 @@ label.check{display:flex;align-items:center;gap:10px;margin:8px 2px;font-weight:
 button.ok{background:var(--primary);color:#fff}button.no{background:#fdecec;color:var(--danger)}
 .sm{border-radius:12px}
 .box .empty{margin:0;padding:18px 8px;box-shadow:none;background:none}
+
+/* 반복 일정 */
+.repbox{margin:4px 0 8px;padding:12px;border-radius:16px;background:var(--bg)}
+.repbox .row input,.repbox .row select{background:#fff}.repbox>input{background:#fff}
+.fixed{font-weight:600;white-space:nowrap}
+.evrep{font-size:13px}
+.scrim.top{z-index:20}.bsheet.top{z-index:21;max-height:none;overflow:visible}
+.bsheet .row2.radio{cursor:pointer}.bsheet .row2.radio input{width:22px;height:22px;margin:0;accent-color:var(--primary)}
+.repbox select{width:auto;min-width:96px;flex:none}
+.chips.days{flex-wrap:nowrap;gap:6px}.chips.days .chip{flex:1;min-width:0;padding:9px 0;text-align:center}
