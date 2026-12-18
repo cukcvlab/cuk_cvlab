@@ -1,4 +1,4 @@
--- 연구실 출석체크 + 비품 청구 : Supabase 스키마 (v2: Supabase Auth 이메일 인증)
+-- 연구실 출석체크 + 비품 청구 : Supabase 스키마 (v3: Supabase Auth 이메일 인증, 동명이인 허용)
 -- 이전 버전(v1)을 실행한 적이 있다면 reset.sql 을 먼저 한 번 실행하세요.
 -- Supabase 대시보드 > SQL Editor 에 이 파일 전체를 붙여넣고 Run 하세요. 여러 번 실행해도 됩니다.
 --
@@ -10,10 +10,12 @@ create extension if not exists pgcrypto with schema extensions;
 
 /* ── 테이블 ───────────────────────────────────────── */
 -- 구성원은 이메일 인증을 마친 가입자입니다. (Supabase Auth 의 auth.users 와 uid 로 연결)
+-- 구성원은 이메일 인증을 마친 가입자입니다. (Supabase Auth 의 auth.users 와 uid 로 연결)
+-- 이름은 겹쳐도 됩니다. 계정은 uid(이메일)로 구분합니다.
 create table if not exists members (
   seq        bigint generated always as identity,
-  uid        uuid not null unique,
-  name       text primary key check (length(btrim(name)) > 0),
+  uid        uuid primary key,
+  name       text not null check (length(btrim(name)) > 0),
   email      text not null default '',
   is_admin   boolean not null default false,
   active     boolean not null default true,
@@ -32,7 +34,7 @@ create table if not exists holidays (
 
 create table if not exists attendance (
   day        date not null,
-  name       text not null references members(name) on delete cascade on update cascade,
+  uid        uuid not null references members(uid) on delete cascade,
   at_time    time(0) not null,
   late_min   int not null default 0,
   fee        int not null default 0,
@@ -40,21 +42,21 @@ create table if not exists attendance (
   pay_status text not null default '' check (pay_status in ('', '확인중', '완료')),
   extra_min  int not null default 0,      -- 야근으로 인정된 분
   lat double precision, lng double precision, accuracy int, dist int,
-  primary key (day, name)
+  primary key (day, uid)
 );
 
 create table if not exists overtime (
   day     date not null,
-  name    text not null references members(name) on delete cascade on update cascade,
+  uid     uuid not null references members(uid) on delete cascade,
   at_time time(0) not null,
   minutes int not null,                    -- 자정부터 흐른 분
   lat double precision, lng double precision, accuracy int, dist int,
-  primary key (day, name)
+  primary key (day, uid)
 );
 
 create table if not exists pay_requests (
   id           bigint generated always as identity primary key,
-  name         text not null references members(name) on delete cascade on update cascade,
+  uid          uuid not null references members(uid) on delete cascade,
   days         date[] not null,
   amount       int not null,
   requested_at timestamptz not null default now(),
@@ -64,7 +66,7 @@ create table if not exists pay_requests (
 
 create table if not exists supply_requests (
   id         bigint generated always as identity primary key,
-  name       text not null references members(name) on delete cascade on update cascade,
+  uid        uuid not null references members(uid) on delete cascade,
   item       text not null,
   qty        int not null default 1,
   unit_price int,
@@ -76,8 +78,8 @@ create table if not exists supply_requests (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists attendance_name_day on attendance (name, day);
-create index if not exists supply_name on supply_requests (name, created_at desc);
+create index if not exists attendance_uid_day on attendance (uid, day);
+create index if not exists supply_uid on supply_requests (uid, created_at desc);
 
 -- 테이블은 전부 잠급니다. (정책이 없으면 앱 키로는 아무것도 읽거나 쓸 수 없습니다.)
 alter table members         enable row level security;
@@ -172,24 +174,24 @@ begin
   return d;
 end $$;
 
-create or replace function _month_board(p_month text) returns jsonb
+create or replace function _month_board(p_month text, p_uid uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('name', name, 'days', cnt) order by cnt desc, name), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('name', name, 'days', cnt, 'me', uid = p_uid) order by cnt desc, name, seq), '[]'::jsonb)
   from (
-    select mm.name,
-           (select count(*) from attendance a where a.name = mm.name and to_char(a.day, 'YYYY-MM') = p_month)::int as cnt
+    select mm.uid, mm.name, mm.seq,
+           (select count(*) from attendance a where a.uid = mm.uid and to_char(a.day, 'YYYY-MM') = p_month)::int as cnt
       from members mm where mm.active
   ) t
 $$;
 
-create or replace function _supplies(p_name text) returns jsonb
+create or replace function _supplies(p_uid uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object(
-    'id', id, 'name', name, 'item', item, 'qty', qty, 'price', unit_price, 'reason', reason, 'link', link,
-    'status', status, 'note', admin_note, 'at', to_char(created_at at time zone 'Asia/Seoul', 'YYYY-MM-DD')
-  ) order by created_at desc), '[]'::jsonb)
-  from supply_requests
-  where p_name is null or name = p_name
+    'id', r.id, 'name', m.name, 'item', r.item, 'qty', r.qty, 'price', r.unit_price, 'reason', r.reason, 'link', r.link,
+    'status', r.status, 'note', r.admin_note, 'at', to_char(r.created_at at time zone 'Asia/Seoul', 'YYYY-MM-DD')
+  ) order by r.created_at desc), '[]'::jsonb)
+  from supply_requests r join members m on m.uid = r.uid
+  where p_uid is null or r.uid = p_uid
 $$;
 
 /* ── 상태 ─────────────────────────────────────────── */
@@ -207,29 +209,29 @@ begin
     'today', to_char(today, 'YYYY-MM-DD'),
     'year', yr,
     'months', coalesce((select jsonb_agg(mo order by mo desc)
-        from (select distinct to_char(day, 'YYYY-MM') as mo from attendance where name = m.name) x), '[]'::jsonb),
+        from (select distinct to_char(day, 'YYYY-MM') as mo from attendance where uid = m.uid) x), '[]'::jsonb),
     'night', extract(hour from ts) < 6,
     'workday', _workday(today),
     'overtime', (select jsonb_build_object('at', to_char(at_time, 'HH24:MI'), 'minutes', minutes)
-                   from overtime where day = today and name = m.name),
+                   from overtime where day = today and uid = m.uid),
     'records', coalesce((select jsonb_agg(jsonb_build_object(
         'day', to_char(day, 'YYYY-MM-DD'), 'at', to_char(at_time, 'HH24:MI'), 'late', late_min,
         'fee', fee, 'waived', waived, 'pay', pay_status, 'extra', extra_min) order by day desc)
         from attendance
-       where name = m.name and day >= make_date(yr::int, 1, 1) and day < make_date(yr::int + 1, 1, 1)), '[]'::jsonb),
+       where uid = m.uid and day >= make_date(yr::int, 1, 1) and day < make_date(yr::int + 1, 1, 1)), '[]'::jsonb),
     -- 지난해의 미납도 낼 수 있게 모든 해에서 찾습니다.
     'unpaid', coalesce((select jsonb_agg(jsonb_build_object('day', to_char(day, 'YYYY-MM-DD'), 'fee', fee) order by day)
-        from attendance where name = m.name and fee > 0 and not waived and pay_status = ''), '[]'::jsonb),
+        from attendance where uid = m.uid and fee > 0 and not waived and pay_status = ''), '[]'::jsonb),
     'pending', coalesce((select jsonb_agg(jsonb_build_object('day', to_char(day, 'YYYY-MM-DD'), 'fee', fee) order by day)
-        from attendance where name = m.name and fee > 0 and not waived and pay_status = '확인중'), '[]'::jsonb),
+        from attendance where uid = m.uid and fee > 0 and not waived and pay_status = '확인중'), '[]'::jsonb),
     'payInfo', jsonb_build_object('account', _setting('pay_account'), 'link', _setting('pay_link')),
-    'supplies', _supplies(m.name),
+    'supplies', _supplies(m.uid),
     'board', jsonb_build_object(
-      'today', coalesce((select jsonb_agg(jsonb_build_object('name', mm.name, 'at', coalesce(to_char(a.at_time, 'HH24:MI'), ''))
+      'today', coalesce((select jsonb_agg(jsonb_build_object('name', mm.name, 'me', mm.uid = m.uid, 'at', coalesce(to_char(a.at_time, 'HH24:MI'), ''))
                                            order by mm.seq)
-          from members mm left join attendance a on a.name = mm.name and a.day = today
+          from members mm left join attendance a on a.uid = mm.uid and a.day = today
          where mm.active), '[]'::jsonb),
-      'month', _month_board(to_char(today, 'YYYY-MM')),
+      'month', _month_board(to_char(today, 'YYYY-MM'), m.uid),
       'months', (select jsonb_agg(mo order by mo desc) from (
           select to_char(today, 'YYYY-MM') as mo
           union select distinct to_char(day, 'YYYY-MM') from attendance) x)
@@ -239,10 +241,10 @@ end $$;
 
 create or replace function app_month(p_month text) returns jsonb
 language plpgsql security definer set search_path = public as $$
+declare m members := _me();
 begin
-  perform _me();
   if p_month !~ '^\d{4}-\d{2}$' then raise exception '잘못된 월입니다.'; end if;
-  return _month_board(p_month);
+  return _month_board(p_month, m.uid);
 end $$;
 
 /* ── 출석 · 야근 ──────────────────────────────────── */
@@ -256,15 +258,15 @@ declare
   dist int; extra int; late int;
 begin
   if mins < 360 then raise exception '오전 6시부터 출석할 수 있습니다.'; end if;
-  perform 1 from members where name = m.name for update;   -- 같은 사람의 동시 요청을 차례로 처리
-  if exists (select 1 from attendance where day = d and name = m.name) then
+  perform 1 from members where uid = m.uid for update;   -- 같은 사람의 동시 요청을 차례로 처리
+  if exists (select 1 from attendance where day = d and uid = m.uid) then
     raise exception '이미 출석했습니다.';
   end if;
   dist := _inside_lab(p_lat, p_lng, p_accuracy);
-  extra := coalesce((select minutes from overtime where day = d and name = m.name), 0);
+  extra := coalesce((select minutes from overtime where day = d and uid = m.uid), 0);
   late := case when _workday(d) then greatest(0, least(mins, 1080) - 600 - extra) else 0 end;
-  insert into attendance (day, name, at_time, late_min, fee, extra_min, lat, lng, accuracy, dist)
-  values (d, m.name, date_trunc('minute', ts)::time, late, late * _setting('fee_per_min')::int, extra,
+  insert into attendance (day, uid, at_time, late_min, fee, extra_min, lat, lng, accuracy, dist)
+  values (d, m.uid, date_trunc('minute', ts)::time, late, late * _setting('fee_per_min')::int, extra,
           p_lat, p_lng, round(p_accuracy), dist);
   return jsonb_build_object('at', to_char(ts, 'HH24:MI'));
 end $$;
@@ -279,13 +281,13 @@ begin
   if extract(hour from ts) >= 6 then
     raise exception '야근시간 적립은 자정부터 오전 6시 전까지만 기록할 수 있습니다.';
   end if;
-  perform 1 from members where name = m.name for update;
+  perform 1 from members where uid = m.uid for update;
   dist := _inside_lab(p_lat, p_lng, p_accuracy);
   -- 다시 누르면 마지막 시각으로 바뀝니다. (누적되지 않음)
-  insert into overtime (day, name, at_time, minutes, lat, lng, accuracy, dist)
-  values (ts::date, m.name, date_trunc('minute', ts)::time,
+  insert into overtime (day, uid, at_time, minutes, lat, lng, accuracy, dist)
+  values (ts::date, m.uid, date_trunc('minute', ts)::time,
           extract(hour from ts)::int * 60 + extract(minute from ts)::int, p_lat, p_lng, round(p_accuracy), dist)
-  on conflict (day, name) do update
+  on conflict (day, uid) do update
     set at_time = excluded.at_time, minutes = excluded.minutes, lat = excluded.lat, lng = excluded.lng,
         accuracy = excluded.accuracy, dist = excluded.dist;
   return jsonb_build_object('at', to_char(ts, 'HH24:MI'));
@@ -302,14 +304,14 @@ declare
 begin
   select array_agg(distinct x::date) into days from unnest(coalesce(p_days, '{}')) x;
   if days is null or cardinality(days) = 0 then raise exception '납부할 날짜를 선택해 주세요.'; end if;
-  perform 1 from members where name = m.name for update;
+  perform 1 from members where uid = m.uid for update;
   select count(*), coalesce(sum(fee), 0) into n, amount from attendance
-   where name = m.name and day = any(days) and fee > 0 and not waived and pay_status = '';
+   where uid = m.uid and day = any(days) and fee > 0 and not waived and pay_status = '';
   if n <> cardinality(days) then
     raise exception '이미 처리됐거나 납부할 수 없는 날짜가 있습니다. 새로고침해 주세요.';
   end if;
-  update attendance set pay_status = '확인중' where name = m.name and day = any(days);
-  insert into pay_requests (name, days, amount) values (m.name, days, amount);
+  update attendance set pay_status = '확인중' where uid = m.uid and day = any(days);
+  insert into pay_requests (uid, days, amount) values (m.uid, days, amount);
   return jsonb_build_object('amount', amount);
 end $$;
 
@@ -323,8 +325,8 @@ begin
   if p_qty is null or p_qty < 1 or p_qty > 9999 then raise exception '수량은 1 이상이어야 합니다.'; end if;
   if p_price is not null and (p_price < 0 or p_price > 1000000000) then raise exception '단가가 올바르지 않습니다.'; end if;
   if length(coalesce(p_reason, '')) > 500 or length(coalesce(p_link, '')) > 500 then raise exception '사유와 링크는 500자 이내로 입력해 주세요.'; end if;
-  insert into supply_requests (name, item, qty, unit_price, reason, link)
-  values (m.name, btrim(p_item), p_qty, p_price, btrim(coalesce(p_reason, '')), btrim(coalesce(p_link, '')))
+  insert into supply_requests (uid, item, qty, unit_price, reason, link)
+  values (m.uid, btrim(p_item), p_qty, p_price, btrim(coalesce(p_reason, '')), btrim(coalesce(p_link, '')))
   returning id into new_id;
   return jsonb_build_object('id', new_id);
 end $$;
@@ -333,7 +335,7 @@ create or replace function supply_cancel(p_id bigint) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare m members := _me();
 begin
-  delete from supply_requests where id = p_id and name = m.name and status = '요청';
+  delete from supply_requests where id = p_id and uid = m.uid and status = '요청';
   if not found then raise exception '취소할 수 없는 요청입니다. 이미 처리됐을 수 있습니다.'; end if;
   return '{}'::jsonb;
 end $$;
@@ -342,7 +344,7 @@ create or replace function supply_receive(p_id bigint) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare m members := _me();
 begin
-  update supply_requests set status = '수령', updated_at = now() where id = p_id and name = m.name and status = '구매완료';
+  update supply_requests set status = '수령', updated_at = now() where id = p_id and uid = m.uid and status = '구매완료';
   if not found then raise exception '수령 처리할 수 없는 요청입니다.'; end if;
   return '{}'::jsonb;
 end $$;
@@ -353,14 +355,14 @@ language plpgsql security definer set search_path = public as $$
 declare a members := _admin(); today date := _now()::date;
 begin
   return jsonb_build_object(
-    'me', a.name,
-    'members', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'email', email,
+    'me', a.uid,
+    'members', coalesce((select jsonb_agg(jsonb_build_object('uid', uid, 'name', name, 'email', email,
                  'admin', is_admin, 'active', active) order by seq) from members), '[]'::jsonb),
-    'requests', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name,
-                 'days', (select jsonb_agg(to_char(x, 'YYYY-MM-DD') order by x) from unnest(days) x),
-                 'amount', amount, 'confirmed', confirmed,
-                 'at', to_char(requested_at at time zone 'Asia/Seoul', 'MM-DD HH24:MI')) order by confirmed, id desc)
-                 from (select * from pay_requests order by confirmed, id desc limit 60) r), '[]'::jsonb),
+    'requests', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'name', m.name, 'email', m.email,
+                 'days', (select jsonb_agg(to_char(x, 'YYYY-MM-DD') order by x) from unnest(r.days) x),
+                 'amount', r.amount, 'confirmed', r.confirmed,
+                 'at', to_char(r.requested_at at time zone 'Asia/Seoul', 'MM-DD HH24:MI')) order by r.confirmed, r.id desc)
+                 from (select * from pay_requests order by confirmed, id desc limit 60) r join members m on m.uid = r.uid), '[]'::jsonb),
     'supplies', coalesce((select jsonb_agg(s order by case when (s->>'status') in ('요청','승인','구매완료') then 0 else 1 end,
                  (s->>'id')::bigint desc) from (select jsonb_array_elements(_supplies(null)) s) t), '[]'::jsonb),
     'settings', (select jsonb_object_agg(key, value) from settings),
@@ -378,7 +380,7 @@ begin
   if not found then raise exception '요청을 찾을 수 없습니다.'; end if;
   update pay_requests set confirmed = p_done, confirmed_at = case when p_done then now() end where id = p_id;
   update attendance set pay_status = case when p_done then '완료' else '확인중' end
-   where name = r.name and day = any(r.days);
+   where uid = r.uid and day = any(r.days);
   return '{}'::jsonb;
 end $$;
 
@@ -391,13 +393,13 @@ begin
   select * into r from pay_requests where id = p_id for update;
   if not found then raise exception '요청을 찾을 수 없습니다.'; end if;
   if r.confirmed then raise exception '이미 확인된 요청입니다. 확인을 먼저 취소해 주세요.'; end if;
-  update attendance set pay_status = '' where name = r.name and day = any(r.days) and pay_status = '확인중';
+  update attendance set pay_status = '' where uid = r.uid and day = any(r.days) and pay_status = '확인중';
   delete from pay_requests where id = p_id;
   return '{}'::jsonb;
 end $$;
 
 -- p_action: waive(면제) / unwaive(면제 해제) / paid(현금 등으로 납부 완료) / unpaid(미납으로 되돌리기)
-create or replace function admin_record(p_name text, p_day date, p_action text) returns jsonb
+create or replace function admin_record(p_uid uuid, p_day date, p_action text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 begin
   perform _admin();
@@ -405,19 +407,31 @@ begin
   update attendance set
     waived = case p_action when 'waive' then true when 'unwaive' then false else waived end,
     pay_status = case p_action when 'paid' then '완료' when 'unpaid' then '' else pay_status end
-   where name = p_name and day = p_day;
+   where uid = p_uid and day = p_day;
   if not found then raise exception '해당 날짜의 출석 기록이 없습니다.'; end if;
   return '{}'::jsonb;
 end $$;
 
-create or replace function admin_set_member(p_name text, p_admin boolean, p_active boolean) returns jsonb
+create or replace function admin_set_member(p_uid uuid, p_admin boolean, p_active boolean) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare a members := _admin();
 begin
-  if p_name = a.name and not (p_admin and p_active) then
+  if p_uid = a.uid and not (p_admin and p_active) then
     raise exception '자신의 관리자 권한이나 사용 상태는 바꿀 수 없습니다.';
   end if;
-  update members set is_admin = p_admin, active = p_active where name = p_name;
+  update members set is_admin = p_admin, active = p_active where uid = p_uid;
+  if not found then raise exception '구성원을 찾을 수 없습니다.'; end if;
+  return '{}'::jsonb;
+end $$;
+
+-- 동명이인 등으로 이름을 바꿔야 할 때 (출석·납부·비품 기록의 이름도 함께 바뀝니다)
+create or replace function admin_rename_member(p_uid uuid, p_new text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare n text := btrim(coalesce(p_new, ''));
+begin
+  perform _admin();
+  if n = '' or length(n) > 30 then raise exception '이름은 1~30자로 입력해 주세요.'; end if;
+  update members set name = n where uid = p_uid;
   if not found then raise exception '구성원을 찾을 수 없습니다.'; end if;
   return '{}'::jsonb;
 end $$;
@@ -477,12 +491,6 @@ begin
 end $$;
 
 /* ── 가입: 이메일 인증을 마친 사람만 구성원이 됩니다 ───── */
--- 가입 화면에서 이름이 겹치는지 미리 알려 주기 위한 함수 (로그인 전에도 호출 가능)
-create or replace function name_available(p_name text) returns boolean
-language sql stable security definer set search_path = public as $$
-  select btrim(coalesce(p_name, '')) <> '' and not exists (select 1 from members where name = btrim(p_name))
-$$;
-
 -- 가입을 허용하는 이메일 도메인 (비어 있으면 제한 없음)
 create or replace function signup_domain() returns text
 language sql stable security definer set search_path = public as $$
@@ -511,17 +519,10 @@ create trigger before_auth_user_created
 
 create or replace function handle_confirmed_user() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare
-  base text := left(coalesce(nullif(btrim(new.raw_user_meta_data ->> 'name'), ''), split_part(new.email, '@', 1)), 30);
-  n text := base;
-  i int := 1;
 begin
   if exists (select 1 from members where uid = new.id) or not _email_allowed(new.email) then return new; end if;
-  while exists (select 1 from members where name = n) loop   -- 이름이 겹치면 (2), (3)...
-    i := i + 1;
-    n := base || ' (' || i || ')';
-  end loop;
-  insert into members (uid, name, email) values (new.id, n, coalesce(new.email, ''));
+  insert into members (uid, name, email)
+  values (new.id, left(coalesce(nullif(btrim(new.raw_user_meta_data ->> 'name'), ''), split_part(new.email, '@', 1)), 30), coalesce(new.email, ''));
   return new;
 end $$;
 
@@ -531,10 +532,17 @@ create trigger on_auth_user_confirmed
   for each row when (new.email_confirmed_at is not null)
   execute function handle_confirmed_user();
 
+-- 이미 이메일 인증을 마친 계정은 구성원으로 등록합니다. (다시 설치해도 로그인 가능)
+insert into members (uid, name, email)
+select u.id, left(coalesce(nullif(btrim(u.raw_user_meta_data ->> 'name'), ''), split_part(u.email, '@', 1)), 30), coalesce(u.email, '')
+  from auth.users u
+ where u.email_confirmed_at is not null and _email_allowed(u.email)
+   and not exists (select 1 from members m where m.uid = u.id);
+
 /* ── 권한: 아래 함수만 앱에서 부를 수 있습니다 ─────── */
 alter default privileges in schema public revoke execute on functions from public, anon, authenticated;
 revoke execute on all functions in schema public from public, anon, authenticated;
-grant execute on function name_available(text), signup_domain() to anon, authenticated;
+grant execute on function signup_domain() to anon, authenticated;
 grant execute on function
   app_state(text), app_month(text),
   app_checkin(double precision, double precision, double precision),
@@ -542,7 +550,7 @@ grant execute on function
   app_pay(text[]),
   supply_request(text, int, int, text, text), supply_cancel(bigint), supply_receive(bigint),
   admin_state(), admin_confirm_pay(bigint, boolean), admin_reject_pay(bigint),
-  admin_record(text, date, text), admin_set_member(text, boolean, boolean), admin_set_setting(text, text),
+  admin_record(uuid, date, text), admin_set_member(uuid, boolean, boolean), admin_rename_member(uuid, text), admin_set_setting(text, text),
   admin_holiday(date, text, boolean), admin_supply(bigint, text, text, int)
 to authenticated;
 

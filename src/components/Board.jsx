@@ -17,7 +17,7 @@ export default function Board({data, month, list, onMonth}) {
       <div id="todaybox" hidden={sub !== 0}>
         <table><thead><tr><th>이름</th><th>도착시간</th></tr></thead>
           <tbody id="todaylist">
-            {board.today.map(r => <tr key={r.name} className={r.at ? 'paid' : undefined}><td>{r.name}</td><td>{r.at || '-'}</td></tr>)}
+            {board.today.map((r, i) => <tr key={i} className={r.at ? 'paid' : undefined}><td>{r.name}</td><td>{r.at || '-'}</td></tr>)}
           </tbody>
         </table>
       </div>
@@ -27,7 +27,7 @@ export default function Board({data, month, list, onMonth}) {
         </select></p>
         <table><thead><tr><th>이름</th><th>출석 일수</th></tr></thead>
           <tbody id="monthlist">
-            {list.map(r => <tr key={r.name} className={r.name === data.name ? 'paid' : undefined}><td>{r.name}</td><td>{r.days}일</td></tr>)}
+            {list.map((r, i) => <tr key={i} className={r.me ? 'paid' : undefined}><td>{r.name}</td><td>{r.days}일</td></tr>)}
           </tbody>
         </table>
       </div>

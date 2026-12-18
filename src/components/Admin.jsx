@@ -34,14 +34,14 @@ export default function Admin({onChanged}) {
   const wait = useWait();
   const [a, setA] = useState(null);
   const [form, setForm] = useState({});
-  const [fix, setFix] = useState({name: '', day: '', action: 'waive'});
+  const [fix, setFix] = useState({uid: '', day: '', action: 'waive'});
   const [hol, setHol] = useState({day: '', name: ''});
 
   const refresh = useCallback(async () => {
     const s = await call('admin_state');
     setA(s);
     setForm(f => (Object.keys(f).length ? f : s.settings));
-    setFix(f => ({...f, name: f.name || s.members[0]?.name || ''}));
+    setFix(f => ({...f, uid: f.uid || s.members[0]?.uid || ''}));
   }, []);
 
   useEffect(() => {
@@ -89,7 +89,7 @@ export default function Admin({onChanged}) {
         {a.requests.length === 0 && <p className="small">납부 요청이 없습니다.</p>}
         {a.requests.map(r => (
           <div key={r.id} className="row" style={{justifyContent: 'space-between'}}>
-            <span className="small" style={{flex: 1}}><b>{r.name}</b> {won(r.amount)} · {r.days.join(', ')}<br />{r.at}{r.confirmed ? ' · 확인됨' : ''}</span>
+            <span className="small" style={{flex: 1}}><b>{r.name}</b> <span className="small">({r.email})</span> {won(r.amount)} · {r.days.join(', ')}<br />{r.at}{r.confirmed ? ' · 확인됨' : ''}</span>
             {r.confirmed
               ? <button type="button" className="sm" onClick={() => act('처리 중…', 'admin_confirm_pay', {id: r.id, done: false})}>확인 취소</button>
               : <>
@@ -104,10 +104,10 @@ export default function Admin({onChanged}) {
       {a.supplies.length === 0 && <p className="small">청구된 비품이 없습니다.</p>}
       {a.supplies.map(s => <SupplyRow key={s.id + s.status} s={s} act={act} />)}
 
-      <form className="box" onSubmit={e => { e.preventDefault(); act('저장 중…', 'admin_record', {name: fix.name, day: fix.day, action: fix.action}, true); }}>
+      <form className="box" onSubmit={e => { e.preventDefault(); act('저장 중…', 'admin_record', {uid: fix.uid, day: fix.day, action: fix.action}, true); }}>
         <h3>기록 수정</h3>
-        <select value={fix.name} onChange={e => setFix({...fix, name: e.target.value})}>
-          {a.members.map(m => <option key={m.name}>{m.name}</option>)}
+        <select value={fix.uid} onChange={e => setFix({...fix, uid: e.target.value})}>
+          {a.members.map(m => <option key={m.uid} value={m.uid}>{m.name} ({m.email})</option>)}
         </select>
         <input type="date" required value={fix.day} onChange={e => setFix({...fix, day: e.target.value})} />
         <select value={fix.action} onChange={e => setFix({...fix, action: e.target.value})}>
@@ -120,11 +120,15 @@ export default function Admin({onChanged}) {
       <div className="box">
         <h3>구성원</h3>
         {a.members.map(m => (
-          <div key={m.name} className="row" style={{justifyContent: 'space-between'}}>
+          <div key={m.uid} className="row" style={{justifyContent: 'space-between'}}>
             <span style={{flex: 1}}>{m.name}<span className="small">{m.admin ? ' · 관리자' : ''}{m.active ? '' : ' · 중지'}<br />{m.email}</span></span>
-            {m.name !== a.me && <>
-              <button type="button" className="sm" onClick={() => act('처리 중…', 'admin_set_member', {name: m.name, admin: !m.admin, active: m.active})}>{m.admin ? '관리자 해제' : '관리자'}</button>
-              <button type="button" className="sm" onClick={() => act('처리 중…', 'admin_set_member', {name: m.name, admin: m.admin, active: !m.active})}>{m.active ? '중지' : '복구'}</button>
+            <button type="button" className="sm" onClick={() => {
+              const to = prompt(`'${m.name}' 님의 새 이름`, m.name);
+              if (to && to.trim() !== m.name) act('저장 중…', 'admin_rename_member', {uid: m.uid, new: to}, true);
+            }}>이름 변경</button>
+            {m.uid !== a.me && <>
+              <button type="button" className="sm" onClick={() => act('처리 중…', 'admin_set_member', {uid: m.uid, admin: !m.admin, active: m.active})}>{m.admin ? '관리자 해제' : '관리자'}</button>
+              <button type="button" className="sm" onClick={() => act('처리 중…', 'admin_set_member', {uid: m.uid, admin: m.admin, active: !m.active})}>{m.active ? '중지' : '복구'}</button>
             </>}
           </div>
         ))}

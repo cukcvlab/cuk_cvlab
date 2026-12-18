@@ -9,7 +9,7 @@ export function LoginForm({onLogin, onJoin, onForgot}) {
       e.preventDefault();
       if (await onLogin(email.trim(), password)) setPassword('');
     }}>
-      <input id="email" type="email" placeholder="이메일" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} />
+      <input id="email" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" placeholder="학교 이메일 (@catholic.ac.kr은 생략 가능)" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} />
       <input id="password" type="password" placeholder="비밀번호" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} />
       <button className="primary">로그인</button>
       <button type="button" id="toJoin" className="link" onClick={onJoin}>가입하기</button>
@@ -46,7 +46,7 @@ export function SentNotice({email, onBack}) {
     <div id="sent-notice" className="box">
       <h3>메일을 보냈어요</h3>
       <p><b>{email}</b>로 인증 메일을 보냈어요. 메일의 링크를 누르면 가입이 끝나고 바로 로그인돼요.</p>
-      <p className="small">몇 분이 지나도 안 오면 스팸함을 확인해 주세요. 이미 가입한 이메일이면 메일이 오지 않으니 로그인해 보세요.</p>
+      <p className="small">몇 분이 지나도 안 오면 스팸함을 확인해 주세요. 이미 가입한 이메일이면 메일이 오지 않으니 로그인해 보세요. 로그인할 때는 @ 앞의 아이디만 써도 돼요.</p>
       <button type="button" className="primary" onClick={onBack}>로그인 화면으로</button>
     </div>
   );
@@ -57,7 +57,7 @@ export function ForgotForm({onSend, onBack}) {
   return (
     <form id="forgot" onSubmit={async e => { e.preventDefault(); await onSend(email.trim()); }}>
       <h3>비밀번호 찾기</h3>
-      <input id="forgotEmail" type="email" placeholder="가입한 이메일" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} />
+      <input id="forgotEmail" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" placeholder="가입한 이메일 (@catholic.ac.kr은 생략 가능)" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} />
       <button className="primary">재설정 메일 보내기</button>
       <button type="button" className="link" onClick={onBack}>로그인으로 돌아가기</button>
     </form>

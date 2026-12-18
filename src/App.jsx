@@ -111,8 +111,17 @@ export default function App() {
     return !failed;
   }, [wait]);
 
+  // 학교 메일은 @catholic.ac.kr 을 생략하고 아이디 부분만 써도 됩니다.
+  const fullEmail = async input => {
+    const e = input.trim().toLowerCase();
+    if (e.includes('@')) return e;
+    const domain = await call('signup_domain');
+    if (!domain) throw new Error('이메일 주소 전체를 입력해 주세요.');
+    return e + '@' + domain;
+  };
+
   const login = (email, password) => submit('로그인 중…', async () => {
-    await signIn(email, password);
+    await signIn(await fullEmail(email), password);
     setInfo('');
     await load(true);  // 내용이 나올 때까지 '로그인 중' 표시를 유지
   });
@@ -121,15 +130,14 @@ export default function App() {
     if (password !== confirm) throw new Error('비밀번호가 서로 다릅니다.');
     const domain = await call('signup_domain');
     if (domain && !email.toLowerCase().endsWith('@' + domain)) throw new Error(`가입은 @${domain} 이메일로만 할 수 있어요.`);
-    if (!(await call('name_available', {name}))) throw new Error('이미 쓰고 있는 이름이에요. 다른 이름을 입력해 주세요.');
-    await signUp({name, email, password});
-    setSentTo(email);
+    await signUp({name, email: email.toLowerCase(), password});
+    setSentTo(email.toLowerCase());
     setInfo('');
     setScreen('sent');
   });
 
   const forgot = email => submit('메일 보내는 중…', async () => {
-    await sendRecovery(email);
+    await sendRecovery(await fullEmail(email));
     setScreen('login');
     setInfo('이메일이 가입돼 있다면 재설정 메일을 보냈어요. 메일의 링크를 눌러 주세요.');
   });
