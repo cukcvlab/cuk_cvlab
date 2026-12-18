@@ -4,7 +4,7 @@ import {won} from '../format';
 import {useWait} from '../Wait';
 
 // 아주 단순한 막대 그래프(SVG). rows: [{label, value}]
-function Bars({rows, color, unit = '원', hi}) {
+export function Bars({rows, color, unit = '원', hi}) {
   const max = Math.max(1, ...rows.map(r => r.value));
   const W = 320, H = 130, bw = W / rows.length;
   return (
@@ -26,7 +26,7 @@ function Bars({rows, color, unit = '원', hi}) {
 }
 
 // 가로 비율 막대: parts [{label, value, color}]
-function Split({parts}) {
+export function Split({parts}) {
   const total = parts.reduce((s, p) => s + p.value, 0);
   if (!total) return <p className="small">이 달 지각비가 없어요.</p>;
   return (

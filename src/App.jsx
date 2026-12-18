@@ -10,6 +10,7 @@ import Pay from './components/Pay';
 import Board from './components/Board';
 import Supply from './components/Supply';
 import Admin from './components/Admin';
+import MyStats from './components/MyStats';
 import Notices from './components/Notices';
 import Icon, {Logo} from './components/Icons';
 import Leave from './components/Leave';
@@ -40,6 +41,7 @@ export default function App() {
   const [seen, setSeenState] = useState(getSeen);
   const [bell, setBell] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [myStats, setMyStats] = useState(false);
   useEffect(() => {
     if (!bell && !menu) return;
     const h = e => {
@@ -281,9 +283,11 @@ export default function App() {
           {menu && (
             <div className="popover" id="menu">
               <div className="who"><b>{data.name}</b>{data.admin ? '관리자' : '구성원'}</div>
+              <button id="myStatsBtn" onClick={() => { setMenu(false); setMyStats(true); }}>출석 통계</button>
               <button id="out" onClick={logout}>로그아웃</button>
             </div>
           )}
+          {myStats && <MyStats onClose={() => setMyStats(false)} />}
           <section id="main">
             {shown === 'records' && (
               <>

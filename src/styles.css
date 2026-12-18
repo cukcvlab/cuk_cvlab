@@ -100,3 +100,12 @@ p.authinfo{margin:0 4px 12px;text-align:center;font-size:14.5px;color:var(--dang
 #wait{position:fixed;inset:0;z-index:30;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#f2f4f8d9;font-size:20px;font-weight:700;touch-action:none}
 #wait::before{content:'';width:52px;height:52px;border:5px solid var(--primary);border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+/* 내 출석 통계(전체 화면 시트) */
+.sheet{position:fixed;inset:0;z-index:9;overflow-y:auto;max-width:480px;margin:0 auto;background:var(--bg)}
+.sheethead{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;height:60px;padding:0 16px;background:#f2f4f8f2;backdrop-filter:blur(12px);font-size:18px}
+.sheetbody{padding:0 16px 40px}
+.donut{display:flex;align-items:center;gap:14px}.donut svg{flex:0 0 140px;width:140px;height:140px}
+.legend2{flex:1;margin:0;padding:0;list-style:none;font-size:14px;color:var(--sub)}
+.legend2 li{display:flex;align-items:center;gap:8px;padding:6px 0}.legend2 i{width:10px;height:10px;border-radius:3px;flex:none}.legend2 b{margin-left:auto;color:var(--text)}
+.popover #myStatsBtn{display:block;width:100%;margin:6px 0 0;background:var(--soft);color:var(--primary-d)}
