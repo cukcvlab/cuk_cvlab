@@ -270,7 +270,7 @@ begin
   extra := coalesce((select minutes from overtime where day = d and uid = m.uid), 0);
   late := case when _workday(d) then greatest(0, least(mins, 1080) - 600 - extra) else 0 end;
   insert into attendance (day, uid, at_time, late_min, fee, extra_min, lat, lng, accuracy, dist)
-  values (d, m.uid, date_trunc('minute', ts)::time, late, late * _setting('fee_per_min')::int, extra,
+  values (d, m.uid, date_trunc('minute', ts)::time, late, case when m.rank is not null and m.rank <> '학부생' then late * _setting('fee_per_min')::int else 0 end, extra,
           p_lat, p_lng, round(p_accuracy), dist);
   return jsonb_build_object('at', to_char(ts, 'HH24:MI'));
 end $$;
@@ -706,7 +706,7 @@ begin
   extra := coalesce((select minutes from overtime where day = d and uid = m.uid), 0);
   late := case when _workday(d) then greatest(0, least(mins, 1080) - 600 - extra) else 0 end;
   insert into attendance (day, uid, at_time, late_min, fee, waived, extra_min, lat, lng, accuracy, dist)
-  values (d, m.uid, date_trunc('minute', ts)::time, late, late * _setting('fee_per_min')::int,
+  values (d, m.uid, date_trunc('minute', ts)::time, late, case when m.rank is not null and m.rank <> '학부생' then late * _setting('fee_per_min')::int else 0 end,
           exists (select 1 from leave_requests where uid = m.uid and status = '승인' and d between day_from and day_to),
           extra, p_lat, p_lng, round(p_accuracy), dist);
   return jsonb_build_object('at', to_char(ts, 'HH24:MI'));
@@ -1433,3 +1433,28 @@ end $$;
 
 revoke execute on function my_rank(), admin_set_rank(uuid, text), admin_ranks() from public, anon, authenticated;
 grant execute on function my_rank(), admin_set_rank(uuid, text), admin_ranks() to authenticated;
+
+-- 지각비는 직위가 있고 학부생이 아닌 사람에게만 부과합니다. (지각 시간은 기록하되 금액은 0원)
+create or replace function app_checkin(p_lat double precision, p_lng double precision, p_accuracy double precision)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  m members := _me();
+  ts timestamp := _now();
+  d date := ts::date;
+  mins int := extract(hour from ts)::int * 60 + extract(minute from ts)::int;
+  dist int; extra int; late int;
+begin
+  if mins < 360 then raise exception '오전 6시부터 출석할 수 있습니다.'; end if;
+  perform 1 from members where uid = m.uid for update;   -- 같은 사람의 동시 요청을 차례로 처리
+  if exists (select 1 from attendance where day = d and uid = m.uid) then
+    raise exception '이미 출석했습니다.';
+  end if;
+  dist := _inside_lab(p_lat, p_lng, p_accuracy);
+  extra := coalesce((select minutes from overtime where day = d and uid = m.uid), 0);
+  late := case when _workday(d) then greatest(0, least(mins, 1080) - 600 - extra) else 0 end;
+  insert into attendance (day, uid, at_time, late_min, fee, waived, extra_min, lat, lng, accuracy, dist)
+  values (d, m.uid, date_trunc('minute', ts)::time, late, case when m.rank is not null and m.rank <> '학부생' then late * _setting('fee_per_min')::int else 0 end,
+          exists (select 1 from leave_requests where uid = m.uid and status = '승인' and d between day_from and day_to),
+          extra, p_lat, p_lng, round(p_accuracy), dist);
+  return jsonb_build_object('at', to_char(ts, 'HH24:MI'));
+end $$;

@@ -353,7 +353,7 @@ export default function App() {
               <>
                 <div className="hero">
                   <div className="date">{dateLabel}</div>
-                  <p id="info">{`${data.name} 님` + (home?.workday === false ? ' · 오늘은 휴일이에요' : '')}</p>
+                  <p id="info">{`${data.name} 님` + (rank ? ` (${rank})` : '') + (home?.workday === false ? ' · 오늘은 휴일이에요' : '')}</p>
                   <div id="clock">{clock}</div>
                   <p id="today">{home ? todayText(home) : ''}</p>
                   <button id="go" disabled={goDisabled} onClick={go}>

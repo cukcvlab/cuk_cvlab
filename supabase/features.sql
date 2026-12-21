@@ -76,7 +76,7 @@ begin
   extra := coalesce((select minutes from overtime where day = d and uid = m.uid), 0);
   late := case when _workday(d) then greatest(0, least(mins, 1080) - 600 - extra) else 0 end;
   insert into attendance (day, uid, at_time, late_min, fee, waived, extra_min, lat, lng, accuracy, dist)
-  values (d, m.uid, date_trunc('minute', ts)::time, late, late * _setting('fee_per_min')::int,
+  values (d, m.uid, date_trunc('minute', ts)::time, late, case when m.rank is not null and m.rank <> '학부생' then late * _setting('fee_per_min')::int else 0 end,
           exists (select 1 from leave_requests where uid = m.uid and status = '승인' and d between day_from and day_to),
           extra, p_lat, p_lng, round(p_accuracy), dist);
   return jsonb_build_object('at', to_char(ts, 'HH24:MI'));
