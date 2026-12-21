@@ -5,7 +5,7 @@ import {setBackHint, useBack} from './back';
 import {getEvSeen, getSeen, getSession, lastView, saveView, setEvSeen, setSeen} from './session';
 import {chooseMonth, homeOf, todayText, total, won} from './format';
 import {useWait} from './Wait';
-import {LoginForm, JoinForm, SentNotice, ForgotForm, NewPasswordForm} from './components/Auth';
+import {LoginForm, JoinForm, SentNotice, ForgotForm, NewPasswordForm, RANKS} from './components/Auth';
 import Records from './components/Records';
 import Pay from './components/Pay';
 import Board from './components/Board';
@@ -46,6 +46,8 @@ export default function App() {
   const [bell, setBell] = useState(false);
   const [menu, setMenu] = useState(false);
   const [myStats, setMyStats] = useState(false);
+  const [rank, setRank] = useState('');  // 내 직위 (SQL을 아직 안 돌렸으면 빈 값)
+  useEffect(() => { if (data) call('my_rank', {}).then(setRank).catch(() => {}); }, [!!data]);
   const [hint, setHint] = useState(false);
   useEffect(() => {
     if (!bell && !menu) return;
@@ -156,11 +158,11 @@ export default function App() {
     await load(true);  // 내용이 나올 때까지 '로그인 중' 표시를 유지
   });
 
-  const join = ({name, email, password, confirm}) => submit('가입 중…', async () => {
+  const join = ({name, email, password, confirm, rank}) => submit('가입 중…', async () => {
     if (password !== confirm) throw new Error('비밀번호가 서로 다릅니다.');
     const domain = await call('signup_domain');
     if (domain && !email.toLowerCase().endsWith('@' + domain)) throw new Error(`가입은 @${domain} 이메일로만 할 수 있어요.`);
-    await signUp({name, email: email.toLowerCase(), password});
+    await signUp({name, email: email.toLowerCase(), password, rank});
     setSentTo(email.toLowerCase());
     setInfo('');
     setScreen('sent');
@@ -322,8 +324,19 @@ export default function App() {
                 <div className="grab" />
                 <div className="profile">
                   <span className="bigavatar">{data.name.slice(0, 1)}</span>
-                  <div><b>{data.name}</b><span className="role">{data.admin ? '관리자' : '구성원'}</span></div>
+                  <div><b>{data.name}</b><span className="role">{rank ? rank + ' · ' : ''}{data.admin ? '관리자' : '구성원'}</span></div>
                 </div>
+                <label className="rankrow">직위
+                  <select id="myRank" value={rank} onChange={async e => {
+                    const to = e.target.value, was = rank;
+                    setRank(to);
+                    const done = wait('저장 중…');
+                    try { await call('set_my_rank', {rank: to}); } catch (er) { setRank(was); setInfo(er.message); } finally { done(); }
+                  }}>
+                    {!rank && <option value="" disabled>직위를 골라 주세요</option>}
+                    {RANKS.map(r => <option key={r} value={r}>{r}</option>)}
+                  </select>
+                </label>
                 <div className="rows">
                   <button type="button" id="payBtn" className="row2" onClick={() => openTab('pay')}>
                     <Icon name="pay" size={22} /><span>지각비 납부</span>

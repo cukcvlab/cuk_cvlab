@@ -270,3 +270,5 @@ button.ok{background:var(--primary);color:#fff}button.no{background:#fdecec;colo
 .bsheet .row2.radio input.dbox{flex:none;width:auto;height:auto;margin:0}
 .dtrow{box-sizing:border-box}.dtcell{box-sizing:border-box}
 .pick{box-sizing:border-box}
+.rankrow{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:4px 4px 4px 6px;font-weight:600;font-size:15px;color:var(--sub)}
+.rankrow select{flex:1;margin:0;font-weight:600}

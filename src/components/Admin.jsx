@@ -73,9 +73,11 @@ export default function Admin({onChanged, go, today}) {
   useBack(!!sec, () => setSec(''));  // 뒤로가기 → 대시보드
   useEffect(() => { if (go?.sec) setSec(go.sec); }, [go]);  // 알림에서 눌러 들어온 항목을 바로 엽니다.
 
+  const [ranks, setRanks] = useState({});
   const refresh = useCallback(async () => {
-    const [s, lv] = await Promise.all([call('admin_state'), call('admin_leaves')]);
+    const [s, lv, rk] = await Promise.all([call('admin_state'), call('admin_leaves'), call('admin_ranks', {}).catch(() => ({}))]);
     setLeaves(lv);
+    setRanks(rk);
     setA(s);
     setForm(f => (Object.keys(f).length ? f : s.settings));
     setFix(f => ({...f, uid: f.uid || s.members[0]?.uid || ''}));
@@ -197,7 +199,7 @@ export default function Admin({onChanged, go, today}) {
       <div className="box">
         {a.members.map(m => (
           <div key={m.uid} className="row" style={{justifyContent: 'space-between'}}>
-            <span style={{flex: 1}}>{m.name}<span className="small">{m.admin ? ' · 관리자' : ''}{m.active ? '' : ' · 중지'}<br />{m.email}</span></span>
+            <span style={{flex: 1}}>{m.name}<span className="small">{ranks[m.uid] ? ' · ' + ranks[m.uid] : ''}{m.admin ? ' · 관리자' : ''}{m.active ? '' : ' · 중지'}<br />{m.email}</span></span>
             <button type="button" className="sm" onClick={() => {
               const to = prompt(`'${m.name}' 님의 새 이름`, m.name);
               if (to && to.trim() !== m.name) act('저장 중…', 'admin_rename_member', {uid: m.uid, new: to}, true);

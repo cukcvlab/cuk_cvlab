@@ -40,8 +40,8 @@ const toSession = d => ({
   uid: d.user?.id || getSession()?.uid
 });
 
-export async function signUp({name, email, password}) {
-  await authFetch('/signup?redirect_to=' + encodeURIComponent(back()), {body: {email, password, data: {name}}});
+export async function signUp({name, email, password, rank}) {
+  await authFetch('/signup?redirect_to=' + encodeURIComponent(back()), {body: {email, password, data: {name, rank}}});
 }
 
 export async function signIn(email, password) {

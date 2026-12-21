@@ -1,5 +1,7 @@
 import {useState} from 'react';
 
+export const RANKS = ['석사과정', '석박통합과정', '박사과정', '학석사연계과정', '학부생'];
+
 // 로그인: 이메일과 비밀번호
 export function LoginForm({onLogin, onJoin, onForgot}) {
   const [email, setEmail] = useState('');
@@ -20,16 +22,20 @@ export function LoginForm({onLogin, onJoin, onForgot}) {
 
 // 가입: 이름, 이메일, 비밀번호, 비밀번호 확인, 위치 동의
 export function JoinForm({onJoin, onBack}) {
-  const [f, setF] = useState({name: '', email: '', password: '', confirm: ''});
+  const [f, setF] = useState({name: '', email: '', password: '', confirm: '', rank: ''});
   const [agree, setAgree] = useState(false);
   const set = key => e => setF({...f, [key]: e.target.value});
   return (
     <form id="join" onSubmit={async e => {
       e.preventDefault();
-      await onJoin({name: f.name.trim(), email: f.email.trim(), password: f.password, confirm: f.confirm});
+      await onJoin({name: f.name.trim(), email: f.email.trim(), password: f.password, confirm: f.confirm, rank: f.rank});
     }}>
       <h3>가입하기</h3>
       <input id="joinName" placeholder="이름 (출석현황에 표시돼요)" maxLength={30} autoComplete="name" required value={f.name} onChange={set('name')} />
+      <select id="joinRank" required value={f.rank} onChange={set('rank')} style={f.rank ? undefined : {color: 'var(--sub)'}}>
+        <option value="" disabled>직위를 골라 주세요</option>
+        {RANKS.map(r => <option key={r} value={r}>{r}</option>)}
+      </select>
       <input id="joinEmail" type="email" placeholder="학교 이메일 (@catholic.ac.kr)" autoComplete="username" required value={f.email} onChange={set('email')} />
       <input id="joinPassword" type="password" placeholder="비밀번호 (6자 이상)" autoComplete="new-password" minLength={6} required value={f.password} onChange={set('password')} />
       <input id="confirm" type="password" placeholder="비밀번호 확인" autoComplete="new-password" required value={f.confirm} onChange={set('confirm')} />
