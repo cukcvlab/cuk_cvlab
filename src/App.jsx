@@ -5,7 +5,7 @@ import {setBackHint, useBack} from './back';
 import {getEvSeen, getSeen, getSession, lastView, saveView, setEvSeen, setSeen} from './session';
 import {chooseMonth, homeOf, todayText, total, won} from './format';
 import {useWait} from './Wait';
-import {LoginForm, JoinForm, SentNotice, ForgotForm, NewPasswordForm, RANKS} from './components/Auth';
+import {LoginForm, JoinForm, SentNotice, ForgotForm, NewPasswordForm} from './components/Auth';
 import Records from './components/Records';
 import Pay from './components/Pay';
 import Board from './components/Board';
@@ -326,17 +326,6 @@ export default function App() {
                   <span className="bigavatar">{data.name.slice(0, 1)}</span>
                   <div><b>{data.name}</b><span className="role">{rank ? rank + ' · ' : ''}{data.admin ? '관리자' : '구성원'}</span></div>
                 </div>
-                <label className="rankrow">직위
-                  <select id="myRank" value={rank} onChange={async e => {
-                    const to = e.target.value, was = rank;
-                    setRank(to);
-                    const done = wait('저장 중…');
-                    try { await call('set_my_rank', {rank: to}); } catch (er) { setRank(was); setInfo(er.message); } finally { done(); }
-                  }}>
-                    {!rank && <option value="" disabled>직위를 골라 주세요</option>}
-                    {RANKS.map(r => <option key={r} value={r}>{r}</option>)}
-                  </select>
-                </label>
                 <div className="rows">
                   <button type="button" id="payBtn" className="row2" onClick={() => openTab('pay')}>
                     <Icon name="pay" size={22} /><span>지각비 납부</span>
