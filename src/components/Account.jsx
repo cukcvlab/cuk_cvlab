@@ -77,14 +77,12 @@ export default function Account({onClose, onChanged, onLeft}) {
               <input id="accEmail" type="email" required value={email} onChange={e => setEmail(e.target.value)} />
             </label>
             <button className="primary" id="accEmailSave" disabled={!email.trim() || email.trim().toLowerCase() === me.email.toLowerCase()}>인증 메일 보내기</button>
-            <p className="small">새 주소로 확인 메일이 가요. 링크를 누르기 전까지는 지금 이메일로 로그인해요.</p>
           </form>
 
           {msg && <p id="accMsg" className="accmsg">{msg}</p>}
 
           <div className="fcard accform">
             <button type="button" id="accLeave" className="danger-btn" onClick={() => setLeave(true)}>탈퇴하기</button>
-            {me.leave_block && <p className="small">{me.leave_block}</p>}
           </div>
         </>
       )}

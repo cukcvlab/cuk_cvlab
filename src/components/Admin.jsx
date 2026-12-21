@@ -69,7 +69,6 @@ export default function Admin({onChanged, go, today}) {
   const [a, setA] = useState(null);
   const [form, setForm] = useState({});
   const [fix, setFix] = useState({uid: '', day: '', action: 'waive'});
-  const [hol, setHol] = useState({day: '', name: ''});
   const [sec, setSec] = useState(go?.sec || '');
   useBack(!!sec, () => setSec(''));  // 뒤로가기 → 대시보드
   useEffect(() => { if (go?.sec) setSec(go.sec); }, [go]);  // 알림에서 눌러 들어온 항목을 바로 엽니다.
@@ -134,8 +133,7 @@ export default function Admin({onChanged, go, today}) {
     ['export', 'download', '내보내기', 'CSV · 백업', 0],
     ['record', 'edit', '기록 수정', '면제 · 납부 처리', 0],
     ['member', 'users', '구성원', `${a.members.length}명`, 0],
-    ['setting', 'admin', '설정', '위치 · 지각비 · 계좌', 0],
-    ['holiday', 'calendar', '공휴일', `${a.holidays.length}일 등록`, 0]
+    ['setting', 'admin', '설정', '위치 · 지각비 · 계좌', 0]
   ];
   const cur = TILES.find(t => t[0] === sec);
 
@@ -239,22 +237,6 @@ export default function Admin({onChanged, go, today}) {
         ))}
         <button type="button" onClick={here}>지금 위치를 연구실 위치로 채우기</button>
         <button type="button" className="primary" onClick={saveSettings}>저장</button>
-      </div>
-      )}
-      {sec === 'holiday' && (
-      <div className="box">
-        {a.holidays.length > 10 && <p className="small">앞으로의 공휴일 중 가까운 10개만 보여요.</p>}
-        {a.holidays.slice(0, 10).map(h => (
-          <div key={h.day} className="row" style={{justifyContent: 'space-between'}}>
-            <span className="small">{h.day} {h.name}</span>
-            <button type="button" className="sm no" onClick={() => act('삭제 중…', 'admin_holiday', {day: h.day, on: false})}>삭제</button>
-          </div>
-        ))}
-        <form className="row" onSubmit={async e => { e.preventDefault(); if (await act('추가 중…', 'admin_holiday', {day: hol.day, name: hol.name, on: true})) setHol({day: '', name: ''}); }}>
-          <input type="date" required value={hol.day} onChange={e => setHol({...hol, day: e.target.value})} />
-          <input placeholder="이름" value={hol.name} onChange={e => setHol({...hol, name: e.target.value})} />
-          <button className="sm ok">추가</button>
-        </form>
       </div>
       )}
     </div>

@@ -329,6 +329,12 @@ export default function App() {
                   <div><b>{data.name}</b><span className="role">{rank ? rankName(rank) + ' · ' : ''}{data.admin ? '관리자' : '구성원'}</span></div>
                 </div>
                 <div className="rows">
+                  <button type="button" id="accountBtn" className="row2" onClick={() => { setMenu(false); setAccount(true); }}>
+                    <Icon name="edit" size={22} /><span>내 정보 수정</span><Icon name="chevron" size={18} />
+                  </button>
+                  <button type="button" id="myStatsBtn" className="row2" onClick={() => { setMenu(false); setMyStats(true); }}>
+                    <Icon name="chart" size={22} /><span>출석 통계</span><Icon name="chevron" size={18} />
+                  </button>
                   <button type="button" id="payBtn" className="row2" onClick={() => openTab('pay')}>
                     <Icon name="pay" size={22} /><span>지각비 납부</span>
                     {data.unpaid.length > 0 && <em className="pill">{data.unpaid.length}</em>}<Icon name="chevron" size={18} />
@@ -338,12 +344,6 @@ export default function App() {
                   </button>
                   <button type="button" id="leaveBtn" className="row2" onClick={() => { setReqSub('leave'); openTab('supply'); }}>
                     <Icon name="leave" size={22} /><span>지각비 면제 신청</span><Icon name="chevron" size={18} />
-                  </button>
-                  <button type="button" id="myStatsBtn" className="row2" onClick={() => { setMenu(false); setMyStats(true); }}>
-                    <Icon name="chart" size={22} /><span>출석 통계</span><Icon name="chevron" size={18} />
-                  </button>
-                  <button type="button" id="accountBtn" className="row2" onClick={() => { setMenu(false); setAccount(true); }}>
-                    <Icon name="edit" size={22} /><span>내 정보 수정</span><Icon name="chevron" size={18} />
                   </button>
                   <button type="button" id="out" className="row2 danger" onClick={logout}>
                     <Icon name="logout" size={22} /><span>로그아웃</span>
