@@ -75,6 +75,7 @@ export default function Admin({onChanged, go, today}) {
   useEffect(() => { if (go?.sec) setSec(go.sec); }, [go]);  // 알림에서 눌러 들어온 항목을 바로 엽니다.
 
   const [ranks, setRanks] = useState({});
+  const [openM, setOpenM] = useState('');
   const refresh = useCallback(async () => {
     const [s, lv, rk] = await Promise.all([call('admin_state'), call('admin_leaves'), call('admin_ranks', {}).catch(() => ({}))]);
     setLeaves(lv);
@@ -199,23 +200,34 @@ export default function Admin({onChanged, go, today}) {
       {sec === 'member' && (
       <div className="box">
         {a.members.map(m => (
-          <div key={m.uid} className="row" style={{justifyContent: 'space-between'}}>
-            <span style={{flex: 1}}>{m.name}<span className="small">{ranks[m.uid] ? ' · ' + rankName(ranks[m.uid]) : ''}{m.admin ? ' · 관리자' : ''}{m.active ? '' : ' · 중지'}<br />{m.email}</span></span>
-            <select className="sm rk" aria-label="직위" value={ranks[m.uid] || ''} onChange={e => act('저장 중…', 'admin_set_rank', {uid: m.uid, rank: e.target.value}, true)}>
-              {!ranks[m.uid] && <option value="" disabled>직위</option>}
-              {RANKS.map(r => <option key={r} value={r}>{rankName(r)}</option>)}
-            </select>
-            <button type="button" className="sm" onClick={() => {
-              const to = prompt(`'${m.name}' 님의 새 이름`, m.name);
-              if (to && to.trim() !== m.name) act('저장 중…', 'admin_rename_member', {uid: m.uid, new: to}, true);
-            }}>이름 변경</button>
-            {m.uid !== a.me && <>
-              <button type="button" className="sm" onClick={() => act('처리 중…', 'admin_set_member', {uid: m.uid, admin: !m.admin, active: m.active})}>{m.admin ? '관리자 해제' : '관리자'}</button>
-              <button type="button" className="sm" onClick={() => act('처리 중…', 'admin_set_member', {uid: m.uid, admin: m.admin, active: !m.active})}>{m.active ? '중지' : '복구'}</button>
-            </>}
+          <div key={m.uid} className={'mem' + (openM === m.uid ? ' open' : '')}>
+            <button type="button" className="memhead" aria-expanded={openM === m.uid} onClick={() => setOpenM(openM === m.uid ? '' : m.uid)}>
+              <span>{m.name}<span className="small">{ranks[m.uid] ? ' · ' + rankName(ranks[m.uid]) : ''}{m.admin ? ' · 관리자' : ''}{m.active ? '' : ' · 비활성'}<br />{m.email}</span></span>
+              <Icon name="chevron" size={20} />
+            </button>
+            {openM === m.uid && (
+              <div className="mempanel">
+                <label className="small">직위
+                  <select aria-label="직위" value={ranks[m.uid] || ''} onChange={e => act('저장 중…', 'admin_set_rank', {uid: m.uid, rank: e.target.value}, true)}>
+                    {!ranks[m.uid] && <option value="" disabled>직위를 골라 주세요</option>}
+                    {RANKS.map(r => <option key={r} value={r}>{rankName(r)}</option>)}
+                  </select>
+                </label>
+                <div className="membtns">
+                  <button type="button" onClick={() => {
+                    const to = prompt(`'${m.name}' 님의 새 이름`, m.name);
+                    if (to && to.trim() !== m.name) act('저장 중…', 'admin_rename_member', {uid: m.uid, new: to}, true);
+                  }}>이름 변경</button>
+                  {m.uid !== a.me && <>
+                    <button type="button" onClick={() => act('처리 중…', 'admin_set_member', {uid: m.uid, admin: !m.admin, active: m.active})}>{m.admin ? '관리자 해제' : '관리자 지정'}</button>
+                    <button type="button" className={m.active ? 'no' : 'ok'} onClick={() => act('처리 중…', 'admin_set_member', {uid: m.uid, admin: m.admin, active: !m.active})}>{m.active ? '비활성화' : '활성화'}</button>
+                  </>}
+                </div>
+              </div>
+            )}
           </div>
         ))}
-        <p className="small">구성원은 학교 이메일 인증으로 가입하면 자동으로 들어와요. 필요 없는 계정은 '중지'하세요.</p>
+        <p className="small">구성원은 학교 이메일 인증으로 가입하면 자동으로 들어와요. 필요 없는 계정은 '비활성화'하세요.</p>
       </div>
       )}
       {sec === 'setting' && (

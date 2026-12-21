@@ -273,3 +273,12 @@ button.ok{background:var(--primary);color:#fff}button.no{background:#fdecec;colo
 .rankrow{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:4px 4px 4px 6px;font-weight:600;font-size:15px;color:var(--sub)}
 .rankrow select{flex:1;margin:0;font-weight:600}
 .sm.rk{width:auto;min-width:0;padding:6px 26px 6px 10px;margin:0;font-size:13px;background-position:right 8px center}
+.mem{border-bottom:1px solid var(--line,#eef0f3)}.mem:last-of-type{border-bottom:0}
+.memhead{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:0;padding:12px 2px;background:none;border:0;border-radius:0;box-shadow:none;color:var(--text);text-align:left;font-size:16px;font-weight:700}
+.memhead .small{font-weight:400}.memhead svg{flex:none;color:var(--sub);transition:transform .2s}.mem.open .memhead svg{transform:rotate(90deg)}
+.mempanel{margin:0 0 12px;padding:14px;border-radius:14px;background:var(--soft,#f4f6fa);animation:memdown .18s ease-out}
+.mempanel label{display:block}.mempanel select{margin:6px 0 12px}
+.membtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.membtns button{margin:0;padding:11px 8px;border-radius:12px;font-size:15px;font-weight:700;background:#fff;color:var(--text);box-shadow:var(--shadow)}
+.membtns button.no{background:#fdecec;color:var(--danger)}.membtns button.ok{background:var(--primary);color:#fff}
+@keyframes memdown{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
