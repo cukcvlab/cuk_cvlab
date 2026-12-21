@@ -5,7 +5,7 @@ import {setBackHint, useBack} from './back';
 import {getEvSeen, getSeen, getSession, lastView, saveView, setEvSeen, setSeen} from './session';
 import {chooseMonth, homeOf, todayText, total, won} from './format';
 import {useWait} from './Wait';
-import {LoginForm, JoinForm, SentNotice, ForgotForm, NewPasswordForm} from './components/Auth';
+import {LoginForm, JoinForm, SentNotice, ForgotForm, NewPasswordForm, rankName} from './components/Auth';
 import Records from './components/Records';
 import Pay from './components/Pay';
 import Board from './components/Board';
@@ -324,7 +324,7 @@ export default function App() {
                 <div className="grab" />
                 <div className="profile">
                   <span className="bigavatar">{data.name.slice(0, 1)}</span>
-                  <div><b>{data.name}</b><span className="role">{rank ? rank + ' · ' : ''}{data.admin ? '관리자' : '구성원'}</span></div>
+                  <div><b>{data.name}</b><span className="role">{rank ? rankName(rank) + ' · ' : ''}{data.admin ? '관리자' : '구성원'}</span></div>
                 </div>
                 <div className="rows">
                   <button type="button" id="payBtn" className="row2" onClick={() => openTab('pay')}>
@@ -353,7 +353,7 @@ export default function App() {
               <>
                 <div className="hero">
                   <div className="date">{dateLabel}</div>
-                  <p id="info">{`${data.name} 님` + (rank ? ` (${rank})` : '') + (home?.workday === false ? ' · 오늘은 휴일이에요' : '')}</p>
+                  <p id="info">{`${data.name} 님` + (rank ? ` (${rankName(rank)})` : '') + (home?.workday === false ? ' · 오늘은 휴일이에요' : '')}</p>
                   <div id="clock">{clock}</div>
                   <p id="today">{home ? todayText(home) : ''}</p>
                   <button id="go" disabled={goDisabled} onClick={go}>

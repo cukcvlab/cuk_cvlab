@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from 'react';
-import {RANKS} from './Auth';
+import {RANKS, rankName} from './Auth';
 import {useBack} from '../back';
 import Icon from './Icons';
 import PageTitle from './PageTitle';
@@ -200,10 +200,10 @@ export default function Admin({onChanged, go, today}) {
       <div className="box">
         {a.members.map(m => (
           <div key={m.uid} className="row" style={{justifyContent: 'space-between'}}>
-            <span style={{flex: 1}}>{m.name}<span className="small">{ranks[m.uid] ? ' · ' + ranks[m.uid] : ''}{m.admin ? ' · 관리자' : ''}{m.active ? '' : ' · 중지'}<br />{m.email}</span></span>
+            <span style={{flex: 1}}>{m.name}<span className="small">{ranks[m.uid] ? ' · ' + rankName(ranks[m.uid]) : ''}{m.admin ? ' · 관리자' : ''}{m.active ? '' : ' · 중지'}<br />{m.email}</span></span>
             <select className="sm rk" aria-label="직위" value={ranks[m.uid] || ''} onChange={e => act('저장 중…', 'admin_set_rank', {uid: m.uid, rank: e.target.value}, true)}>
               {!ranks[m.uid] && <option value="" disabled>직위</option>}
-              {RANKS.map(r => <option key={r} value={r}>{r}</option>)}
+              {RANKS.map(r => <option key={r} value={r}>{rankName(r)}</option>)}
             </select>
             <button type="button" className="sm" onClick={() => {
               const to = prompt(`'${m.name}' 님의 새 이름`, m.name);

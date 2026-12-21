@@ -1,5 +1,7 @@
 import {useState} from 'react';
 
+// 화면에 보이는 이름 (저장되는 값은 그대로)
+export const rankName = r => (r === '학석사연계과정' ? '학·석사연계과정' : r);
 export const RANKS = ['석사과정', '석박통합과정', '박사과정', '학석사연계과정', '학부생'];
 
 // 로그인: 이메일과 비밀번호
@@ -34,7 +36,7 @@ export function JoinForm({onJoin, onBack}) {
       <input id="joinName" placeholder="이름 (출석현황에 표시돼요)" maxLength={30} autoComplete="name" required value={f.name} onChange={set('name')} />
       <select id="joinRank" required value={f.rank} onChange={set('rank')} style={f.rank ? undefined : {color: 'var(--sub)'}}>
         <option value="" disabled>직위를 골라 주세요</option>
-        {RANKS.map(r => <option key={r} value={r}>{r}</option>)}
+        {RANKS.map(r => <option key={r} value={r}>{rankName(r)}</option>)}
       </select>
       <input id="joinEmail" type="email" placeholder="학교 이메일 (@catholic.ac.kr)" autoComplete="username" required value={f.email} onChange={set('email')} />
       <input id="joinPassword" type="password" placeholder="비밀번호 (6자 이상)" autoComplete="new-password" minLength={6} required value={f.password} onChange={set('password')} />
