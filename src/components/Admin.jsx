@@ -12,7 +12,7 @@ import Stats from './Stats';
 import Export from './Export';
 
 const SETTINGS = [
-  ['pay_account', '납부 계좌 안내'], ['pay_link', '납부 링크'], ['fee_per_min', '분당 지각비(원)'],
+  ['pay_account', '납부 계좌 안내'], ['fee_per_min', '분당 지각비(원)'],
   ['ledger_accounts', '장부 계정 (쉼표로 구분)'], ['ledger_categories', '장부 항목 (쉼표로 구분)'],
   ['signup_domain', '가입 허용 이메일 도메인 (비우면 제한 없음)'], ['lab_lat', '연구실 위도'], ['lab_lng', '연구실 경도'], ['lab_radius', '출석 인정 반경(m)']
 ];

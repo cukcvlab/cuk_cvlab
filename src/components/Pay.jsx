@@ -19,7 +19,7 @@ export default function Pay({data, picked, setPicked, onSend}) {
     next.has(day) ? next.delete(day) : next.add(day);
     setPicked(next);
   };
-  const {account, link} = data.payInfo;
+  const {account} = data.payInfo;
   return (
     <div id="pay">
       <div id="due" className="stats">
@@ -52,7 +52,6 @@ export default function Pay({data, picked, setPicked, onSend}) {
       <div id="payform" hidden={!form || !chosen.length}>
         <b id="payamount">{`보낼 금액 ${won(total(chosen))}`}</b>
         <p id="account">{account}</p>
-        <a id="paylink" target="_blank" rel="noopener" href={link.startsWith('https://') ? link : undefined}>{link}</a>
         <button type="button" id="sent" className="primary" onClick={async () => { await onSend([...picked]); setForm(false); }}>송금했어요</button>
         <button type="button" id="cancel" className="link" onClick={() => setForm(false)}>취소</button>
       </div>
