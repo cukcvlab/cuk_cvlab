@@ -76,6 +76,14 @@ export const setNewPassword = async password => {
   await authFetch('/user', {method: 'PUT', body: {password}, token: getSession()?.access_token});
 };
 
+// 이메일 바꾸기: 새 주소로 인증 메일이 가고, 링크를 눌러야 바뀝니다.
+export const changeEmail = async email => {
+  await refreshIfNeeded();
+  await authFetch('/user?redirect_to=' + encodeURIComponent(back()), {method: 'PUT', body: {email}, token: getSession()?.access_token});
+};
+// 비밀번호가 맞는지만 확인합니다. (지금 로그인 상태는 바꾸지 않음)
+export const checkPassword = (email, password) => authFetch('/token?grant_type=password', {body: {email, password}}).then(() => true);
+
 // 메일 속 링크로 돌아왔을 때 주소 뒤(#...)에 실린 로그인 정보를 받아 저장합니다.
 export function consumeAuthHash() {
   const h = new URLSearchParams(location.hash.slice(1));

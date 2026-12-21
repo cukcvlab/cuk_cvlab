@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {call, signIn, signUp, signOut, sendRecovery, setNewPassword, consumeAuthHash} from './api';
+import Account from './components/Account';
 import {position} from './geo';
 import {setBackHint, useBack} from './back';
 import {getEvSeen, getSeen, getSession, lastView, saveView, setEvSeen, setSeen} from './session';
@@ -34,7 +35,7 @@ export default function App() {
   const [data, setData] = useState(cached);
   const [home, setHome] = useState(cached && homeOf(cached));  // 오늘 상태 (지난해를 보는 중에는 바꾸지 않음)
   const [ready, setReady] = useState(false);
-  const [info, setInfo] = useState(authEvent?.error || (authEvent?.type === 'signup' ? '이메일 인증이 끝났어요. 가입을 환영해요!' : ''));
+  const [info, setInfo] = useState(authEvent?.error || (authEvent?.type === 'signup' ? '이메일 인증이 끝났어요. 가입을 환영해요!' : authEvent?.type === 'email_change' ? '이메일 변경 확인이 끝났어요. 두 주소 모두 확인해야 바뀌어요.' : ''));
   const [sentTo, setSentTo] = useState('');
   const [tab, setTab] = useState(tabOf(location.hash.slice(1)));
   const [month, setMonth] = useState('');
@@ -46,6 +47,7 @@ export default function App() {
   const [bell, setBell] = useState(false);
   const [menu, setMenu] = useState(false);
   const [myStats, setMyStats] = useState(false);
+  const [account, setAccount] = useState(false);
   const [rank, setRank] = useState('');  // 내 직위 (SQL을 아직 안 돌렸으면 빈 값)
   useEffect(() => { if (data) call('my_rank', {}).then(setRank).catch(() => {}); }, [!!data]);
   const [hint, setHint] = useState(false);
@@ -340,6 +342,9 @@ export default function App() {
                   <button type="button" id="myStatsBtn" className="row2" onClick={() => { setMenu(false); setMyStats(true); }}>
                     <Icon name="chart" size={22} /><span>출석 통계</span><Icon name="chevron" size={18} />
                   </button>
+                  <button type="button" id="accountBtn" className="row2" onClick={() => { setMenu(false); setAccount(true); }}>
+                    <Icon name="edit" size={22} /><span>내 정보 수정</span><Icon name="chevron" size={18} />
+                  </button>
                   <button type="button" id="out" className="row2 danger" onClick={logout}>
                     <Icon name="logout" size={22} /><span>로그아웃</span>
                   </button>
@@ -348,6 +353,7 @@ export default function App() {
             </>
           )}
           {myStats && <MyStats onClose={() => setMyStats(false)} />}
+          {account && <Account onClose={() => setAccount(false)} onChanged={() => load(true)} onLeft={() => { setAccount(false); logout(); setInfo('탈퇴했어요. 그동안 고마웠어요.'); }} />}
           <section id="main">
             {shown === 'records' && (
               <>
