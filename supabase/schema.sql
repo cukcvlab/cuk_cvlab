@@ -1686,3 +1686,94 @@ revoke execute on function _ledger_account(text), _ledger_auto(text, text, text,
   admin_record(uuid, date, text), admin_supply(bigint, text, text, int) from public, anon, authenticated;
 grant execute on function app_pay(text[]), admin_confirm_pay(bigint, boolean), admin_reject_pay(bigint),
   admin_record(uuid, date, text), admin_supply(bigint, text, text, int) to authenticated;
+
+/* ──────────────────────────────────────────────────────────────
+   알림 '읽음' 표시를 서버에 저장 (여러 번 실행해도 안전, 기존 데이터는 지우지 않습니다)
+   브라우저 캐시를 지우거나 다른 기기에서 로그인해도 읽은 알림이 다시 뜨지 않습니다.
+   ────────────────────────────────────────────────────────────── */
+create table if not exists member_seen (
+  uid        uuid primary key references members(uid) on delete cascade,
+  supply     jsonb,                              -- 비품·면제 알림: {번호: 상태} (null이면 아직 한 번도 열지 않음)
+  events     jsonb not null default '{}'::jsonb, -- 일정 알림: {일정번호:종류 → 시작일}
+  updated_at timestamptz not null default now()
+);
+alter table member_seen enable row level security;
+revoke all on member_seen from anon, authenticated;
+
+create or replace function my_seen() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare m members := _me(); r member_seen;
+begin
+  select * into r from member_seen where uid = m.uid;
+  return jsonb_build_object('supply', r.supply, 'events', coalesce(r.events, '{}'::jsonb));
+end $$;
+
+-- 바뀐 항목만 보내면 기존 값과 합쳐서 저장합니다.
+create or replace function set_my_seen(p_supply jsonb default null, p_events jsonb default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare m members := _me();
+begin
+  if (p_supply is not null and jsonb_typeof(p_supply) <> 'object') or (p_events is not null and jsonb_typeof(p_events) <> 'object')
+     or length(coalesce(p_supply::text, '')) > 50000 or length(coalesce(p_events::text, '')) > 50000 then
+    raise exception '올바르지 않은 값입니다.';
+  end if;
+  insert into member_seen (uid, supply, events)
+  values (m.uid, p_supply, coalesce(p_events, '{}'::jsonb))
+  on conflict (uid) do update set
+    supply = case when p_supply is null then member_seen.supply else coalesce(member_seen.supply, '{}'::jsonb) || p_supply end,
+    events = case when p_events is null then member_seen.events else member_seen.events || p_events end,
+    updated_at = now();
+  if (select length(events::text) from member_seen where uid = m.uid) > 100000 then
+    update member_seen set events = '{}'::jsonb where uid = m.uid;   -- 너무 쌓이면 오래된 표시를 비웁니다. (지난 일정 알림이라 영향 없음)
+  end if;
+  return '{}'::jsonb;
+end $$;
+
+revoke execute on function my_seen(), set_my_seen(jsonb, jsonb) from public, anon, authenticated;
+grant execute on function my_seen(), set_my_seen(jsonb, jsonb) to authenticated;
+
+/* ──────────────────────────────────────────────────────────────
+   연구실 입장·퇴장 알림 (여러 번 실행해도 안전, 기존 데이터는 지우지 않습니다)
+   · 입장: 출석체크를 하면 / 퇴장: '야근시간 적립'(퇴근) 버튼을 누르면
+   · 오늘 입장·퇴장한 다른 구성원을 알림 종에 보여줍니다. (내 것은 제외, 어제 것은 자동으로 사라짐)
+   · 새 표는 없고, 기존 출석·야근 기록을 읽기만 합니다. (위치 좌표는 내보내지 않습니다)
+   ────────────────────────────────────────────────────────────── */
+create or replace function presence_notice() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare m members := _me(); t date := _now()::date;
+begin
+  return coalesce((
+    select jsonb_agg(x order by x ->> 'at' desc) from (
+      select jsonb_build_object('key', 'in:' || a.uid || ':' || a.day, 'kind', 'in',
+               'name', mm.name, 'at', to_char(a.at_time, 'HH24:MI')) x
+        from attendance a join members mm on mm.uid = a.uid
+       where a.day = t and a.uid <> m.uid and mm.active
+      union all
+      select jsonb_build_object('key', 'out:' || o.uid || ':' || o.day, 'kind', 'out',
+               'name', mm.name, 'at', to_char(o.at_time, 'HH24:MI'))
+        from overtime o join members mm on mm.uid = o.uid
+       where o.day = t and o.uid <> m.uid and mm.active
+    ) z), '[]'::jsonb);
+end $$;
+
+revoke execute on function presence_notice() from public, anon, authenticated;
+grant execute on function presence_notice() to authenticated;
+
+/* ──────────────────────────────────────────────────────────────
+   내 지각비 납부가 확인되면 알림 (여러 번 실행해도 안전, 기존 데이터는 지우지 않습니다)
+   · 관리자가 '입금 확인'을 누른 뒤 3일 동안 알림 종에 보여줍니다. (확인하면 사라짐)
+   · 새 표는 없고, 기존 납부 요청 기록을 읽기만 합니다.
+   ────────────────────────────────────────────────────────────── */
+create or replace function my_pay_notice() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare m members := _me();
+begin
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('key', 'pay:' || r.id, 'amount', r.amount,
+             'at', to_char(r.confirmed_at at time zone 'Asia/Seoul', 'YYYY-MM-DD HH24:MI')) order by r.confirmed_at desc)
+      from pay_requests r
+     where r.uid = m.uid and r.confirmed and r.confirmed_at > now() - interval '3 days'), '[]'::jsonb);
+end $$;
+
+revoke execute on function my_pay_notice() from public, anon, authenticated;
+grant execute on function my_pay_notice() to authenticated;

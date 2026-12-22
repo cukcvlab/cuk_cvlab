@@ -70,7 +70,6 @@ export default function Ledger({data}) {
           </div>
         ))}
       </div>
-      {s.fee_paid > 0 && <p className="small">납부가 확인된 지각비 누계: {won(s.fee_paid)} (장부의 지각비 수입과 맞는지 확인해 보세요)</p>}
 
       <div className="box">
         <h3>{Number(s.month.slice(5))}월 요약</h3>

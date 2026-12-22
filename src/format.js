@@ -28,9 +28,9 @@ export function todayText(home) {
   const {rec, night, overtime: ot, workday} = home;
   if (night) {  // 자정 ~ 오전 6시에는 출석 대신 야근시간 적립
     return ot
-      ? `${ot.at}까지 ${ot.minutes}분 적립됨 · 오늘은 ${deadline(ot.minutes)}까지 출석하면 됩니다.\n더 일했다면 마칠 때 다시 눌러 주세요.`
+      ? `${ot.at}까지 ${ot.minutes}분 적립됨\n오늘은 ${deadline(ot.minutes)}까지 출석하면 됩니다.\n더 일했다면 마칠 때 다시 눌러 주세요.`
       : '자정 넘어 일했다면 일을 마칠 때 눌러 주세요.';
   }
-  if (ot && !rec && workday) return `야근 인정 ${ot.minutes}분 · 오늘은 ${deadline(ot.minutes)}까지 출석하면 지각이 아닙니다.`;
+  if (ot && !rec && workday) return `야근 인정 ${ot.minutes}분\n오늘은 ${deadline(ot.minutes)}까지 출석하면 지각이 아닙니다.`;
   return '';
 }

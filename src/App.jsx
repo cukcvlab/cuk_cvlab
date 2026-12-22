@@ -63,6 +63,9 @@ export default function App() {
   const [reqSub, setReqSub] = useState('supply');  // 신청 화면: 비품 신청 / 지각비 면제 신청
   const [evNotice, setEvNotice] = useState([]);  // 오늘·내일 시작하는 일정(알림용)
   const [evSeen, setEvSeenState] = useState(() => getEvSeen());
+  const [payNotice, setPayNotice] = useState([]);  // 내 납부가 확인됐다는 알림
+  const [presence, setPresence] = useState([]);  // 오늘 입장·퇴장한 다른 구성원
+  const [seenReady, setSeenReady] = useState(false);  // 서버에 저장된 '읽음' 표시를 받아온 뒤에 true
   const [schedGo, setSchedGo] = useState({day: '', n: 0});
   const [adminGo, setAdminGo] = useState({sec: '', n: 0});  // 알림에서 관리 탭의 특정 항목으로 바로 이동
   const busy = useRef(false);
@@ -101,6 +104,35 @@ export default function App() {
     }
   }, [showBoardMonth]);
 
+  const loadPresence = useCallback(() => {
+    call('presence_notice', {}).then(setPresence).catch(() => setPresence([]));
+    call('my_pay_notice', {}).then(setPayNotice).catch(() => setPayNotice([]));
+  }, []);  // SQL을 아직 안 돌렸어도 앱은 그대로 동작
+  useEffect(() => {  // 열어 둔 동안 2분마다, 그리고 다시 앱으로 돌아왔을 때 새로 받아옵니다.
+    if (screen !== 'main') return;
+    const tick = () => { if (!document.hidden) loadPresence(); };
+    const id = setInterval(tick, 120000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, [screen, loadPresence]);
+
+  // 알림 '읽음' 표시는 서버에 저장합니다. (브라우저 캐시를 지워도 다시 뜨지 않게)
+  const saveSeen = useCallback(patch => { call('set_my_seen', {supply: patch.supply || null, events: patch.events || null}).catch(() => {}); }, []);
+  const syncSeen = useCallback(async () => {
+    try {
+      const r = await call('my_seen', {});
+      const ls = getSeen(), le = getEvSeen(), ss = r.supply, se = r.events || {};
+      const supply = ss ? {...(ls || {}), ...ss} : ls;  // 서버 값이 우선
+      const events = {...le, ...se};
+      if (supply) { setSeen(supply); setSeenState(supply); }
+      setEvSeen(events); setEvSeenState(events);
+      const diff = (a, b) => Object.fromEntries(Object.entries(a || {}).filter(([k, v]) => (b || {})[k] !== v));  // 이 브라우저에만 있던 표시는 서버로 옮깁니다.
+      const ps = diff(supply, ss), pe = diff(events, se);
+      if (Object.keys(ps).length || Object.keys(pe).length) saveSeen({supply: Object.keys(ps).length ? ps : null, events: Object.keys(pe).length ? pe : null});
+    } catch {}  // 아직 SQL을 안 돌렸어도 예전처럼 이 브라우저에서만 동작합니다.
+    setSeenReady(true);
+  }, [saveSeen]);
+
   // quiet: 가운데 대기 화면 없이 불러오기
   const load = useCallback(async quiet => {
     if (!getSession()) return setScreen(x => (x === 'main' ? 'login' : x));
@@ -114,6 +146,8 @@ export default function App() {
       setReady(true);
       if (s.year === s.today.slice(0, 4)) saveView(s);
       setEvSeenState(getEvSeen()); call('event_notice', {}).then(setEvNotice).catch(() => setEvNotice([]));  // 일정 SQL을 아직 안 돌렸어도 앱은 그대로 동작
+      syncSeen();
+      loadPresence();
     } catch (e) {
       setInfo(e.message);
       if (e.loggedOut) {
@@ -123,7 +157,7 @@ export default function App() {
     } finally {
       done();
     }
-  }, [wait, render]);
+  }, [wait, render, syncSeen, loadPresence]);
 
   useEffect(() => {
     load();
@@ -242,14 +276,15 @@ export default function App() {
 
   // 상단 알림: 내 비품의 처리 결과 + (관리자) 처리할 일
   const markSeen = useCallback(list => {
-    const next = {...(getSeen() || {})};
-    list.forEach(x => { next[x.id] = x.status; });
+    const next = {...(getSeen() || {})}, patch = {};
+    list.forEach(x => { next[x.id] = x.status; patch[x.id] = x.status; });
     setSeen(next);
     setSeenState(next);
-  }, []);
+    saveSeen({supply: patch});
+  }, [saveSeen]);
   useEffect(() => {  // 처음 쓰는 브라우저에서는 지난 일을 알림으로 띄우지 않고 현재 상태만 기록합니다.
-    if (data?.supplies && seen === null) markSeen([...data.supplies, ...(data.leaves || []).map(l => ({id: 'L' + l.id, status: l.status}))]);
-  }, [data, seen, markSeen]);
+    if (data?.supplies && seenReady && seen === null) markSeen([...data.supplies, ...(data.leaves || []).map(l => ({id: 'L' + l.id, status: l.status}))]);
+  }, [data, seen, seenReady, markSeen]);
   const nowHM = clock.slice(0, 5);
   const notices = useMemo(() => {
     if (!data || !seen) return [];
@@ -284,11 +319,21 @@ export default function App() {
       const hit = rules.find(([k, active]) => active && (k === 'min' ? !!e.remind_min : e.remind.includes(k)) && evSeen[e.id + ':' + k] !== e.from);
       if (!hit) return;
       const key = e.id + ':' + hit[0];
-      const dismiss = () => { const next = {...evSeen, [key]: e.from}; setEvSeen(next); setEvSeenState(next); };
+      const dismiss = () => { const next = {...evSeen, [key]: e.from}; setEvSeen(next); setEvSeenState(next); saveSeen({events: {[key]: e.from}}); };
       out.push({key: 'ev' + key, text: hit[2], onOpen: () => { dismiss(); setSchedGo(g => ({day: e.from, n: g.n + 1})); setTab('schedule'); }, onDismiss: dismiss});
     });
+    // 내 지각비 납부가 확인됐어요 (확인한 뒤 3일 동안)
+    payNotice.filter(p => evSeen[p.key] !== p.at).forEach(p => {
+      const dismiss = () => { const next = {...evSeen, [p.key]: p.at}; setEvSeen(next); setEvSeenState(next); saveSeen({events: {[p.key]: p.at}}); };
+      out.push({key: 'pn' + p.key + p.at, text: `지각비 납부가 확인됐어요 (${won(p.amount)})`, onOpen: () => { dismiss(); openTab('pay'); }, onDismiss: dismiss});
+    });
+    // 연구실 입장·퇴장: 오늘 것만 떠요. 확인하면 사라지고, 같은 사람이 다시 누르면(시각이 바뀌면) 다시 떠요.
+    presence.filter(p => evSeen[p.key] !== p.at).forEach(p => {
+      const dismiss = () => { const next = {...evSeen, [p.key]: p.at}; setEvSeen(next); setEvSeenState(next); saveSeen({events: {[p.key]: p.at}}); };
+      out.push({key: 'pr' + p.key + p.at, text: `${p.name} 님이 연구실${p.kind === 'in' ? '에 입장' : '에서 퇴장'}했어요 (${p.at})`, onOpen: () => { dismiss(); setTab('board'); }, onDismiss: dismiss});
+    });
     return out;
-  }, [data, seen, markSeen, evNotice, evSeen, nowHM]);
+  }, [data, seen, markSeen, saveSeen, evNotice, evSeen, presence, payNotice, nowHM]);
 
   const rec = home?.rec;
   const night = !!home?.night;
