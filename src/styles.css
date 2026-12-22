@@ -291,3 +291,24 @@ body{white-space:pre-line}
 .primary.danger-fill{background:var(--danger)}
 
 @keyframes pageup{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+
+/* 지각비 승인 (토스 느낌) */
+.payhero{display:flex;flex-direction:column;gap:2px;margin:12px 0;padding:20px;border-radius:var(--r);background:var(--primary);color:#fff;box-shadow:var(--shadow)}
+.payhero span{font-size:14px;font-weight:600;opacity:.85}.payhero b{font-size:30px;font-weight:800;letter-spacing:-.8px}
+.paycard{margin:12px 0;padding:18px;border-radius:var(--r);background:var(--card);box-shadow:var(--shadow);text-align:left}
+.payhead{display:flex;align-items:center;gap:12px}
+.payav{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:var(--soft);color:var(--primary);font-style:normal;font-size:17px;font-weight:800}
+.paywho{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.paywho b{font-size:16px;font-weight:700}.paywho span{font-size:13px;color:var(--sub)}
+.payamt{font-size:20px;font-weight:800;letter-spacing:-.4px}
+.paydays{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.paydays span{padding:5px 11px;border-radius:999px;background:#f2f4f8;color:var(--sub);font-size:13px;font-weight:600}
+.paybtns{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.paybtns button{width:100%;margin:0;padding:14px 0;border-radius:14px;font-size:16px;font-weight:700;border:0}
+.payno{background:#f2f4f8;color:var(--sub)}.payok{background:var(--primary);color:#fff}
+.paysub{margin:22px 4px 6px;font-size:15px;font-weight:700;color:var(--sub)}
+.paydone{padding:6px 18px}
+.paydrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.paydrow:last-child{border-bottom:0}
+.paydr{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.paydr b{font-size:16px;font-weight:700}
+.paydr button{width:auto;margin:0;padding:0;background:none;border:0;box-shadow:none;color:var(--sub);font-size:13px;font-weight:600;text-decoration:underline}

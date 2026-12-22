@@ -160,22 +160,51 @@ export default function Admin({onChanged, go, today}) {
         </div>
       )}
       {sec === 'export' && <Export today={today} />}
-      {sec === 'pay' && (
-      <div className="box">
-        {a.requests.length === 0 && <Empty>납부 요청이 없어요.</Empty>}
-        {a.requests.map(r => (
-          <div key={r.id} className="row" style={{justifyContent: 'space-between'}}>
-            <span className="small" style={{flex: 1}}><b>{r.name}</b> <span className="small">({r.email})</span> {won(r.amount)} · {r.days.join(', ')}<br />{r.at}{r.confirmed ? ' · 확인됨' : ''}</span>
-            {r.confirmed
-              ? <button type="button" className="sm" onClick={() => act('처리 중…', 'admin_confirm_pay', {id: r.id, done: false})}>확인 취소</button>
-              : <>
-                  <button type="button" className="sm ok" onClick={() => act('처리 중…', 'admin_confirm_pay', {id: r.id, done: true})}>입금 확인</button>
-                  <button type="button" className="sm no" onClick={() => act('처리 중…', 'admin_reject_pay', {id: r.id})}>반려</button>
-                </>}
-          </div>
-        ))}
-      </div>
-      )}
+      {sec === 'pay' && (() => {
+        const wait = a.requests.filter(r => !r.confirmed), done = a.requests.filter(r => r.confirmed);
+        const sum = wait.reduce((t, r) => t + r.amount, 0);
+        const mmdd = d => d.slice(5);
+        return (
+        <div id="paylist">
+          {a.requests.length === 0 && <Empty>납부 요청이 없어요.</Empty>}
+          {wait.length > 0 && (
+            <div className="payhero">
+              <span>입금 확인을 기다려요</span>
+              <b>{won(sum)}</b>
+              <span>{wait.length}건</span>
+            </div>
+          )}
+          {wait.map(r => (
+            <div key={r.id} className="paycard">
+              <div className="payhead">
+                <i className="payav">{r.name.slice(0, 1)}</i>
+                <div className="paywho"><b>{r.name}</b><span>{r.at} 송금했어요</span></div>
+                <b className="payamt">{won(r.amount)}</b>
+              </div>
+              <div className="paydays">{r.days.map(d => <span key={d}>{mmdd(d)}</span>)}</div>
+              <div className="paybtns">
+                <button type="button" className="payno" onClick={() => act('처리 중…', 'admin_reject_pay', {id: r.id})}>반려</button>
+                <button type="button" className="payok" onClick={() => act('처리 중…', 'admin_confirm_pay', {id: r.id, done: true})}>입금 확인</button>
+              </div>
+            </div>
+          ))}
+          {done.length > 0 && <h4 className="paysub">확인한 내역</h4>}
+          {done.length > 0 && (
+            <div className="box paydone">
+              {done.map(r => (
+                <div key={r.id} className="paydrow">
+                  <div className="paywho"><b>{r.name}</b><span>{r.days.map(mmdd).join(', ')} · {r.at}</span></div>
+                  <div className="paydr">
+                    <b>{won(r.amount)}</b>
+                    <button type="button" onClick={() => act('처리 중…', 'admin_confirm_pay', {id: r.id, done: false})}>확인 취소</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        );
+      })()}
       {sec === 'supply' && (
         <div>
       {a.supplies.length === 0 && <Empty>청구된 비품이 없어요.</Empty>}
