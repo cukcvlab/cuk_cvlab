@@ -312,3 +312,18 @@ body{white-space:pre-line}
 .paydrow:last-child{border-bottom:0}
 .paydr{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.paydr b{font-size:16px;font-weight:700}
 .paydr button{width:auto;margin:0;padding:0;background:none;border:0;box-shadow:none;color:var(--sub);font-size:13px;font-weight:600;text-decoration:underline}
+
+/* 알림 화면 (토스 느낌) */
+.iconbtn .cnt.dot{min-width:10px;width:10px;height:10px;padding:0;top:1px;right:1px;background:var(--primary)}
+.nsub{margin:22px 4px 8px;font-size:15px;font-weight:700;color:var(--sub)}
+.nlist{margin:0;padding:6px 8px}
+.nrow{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:12px 6px;border:0;border-radius:14px;background:none;box-shadow:none;color:var(--text);text-align:left;font-size:15px}
+.nrow+.nrow{border-top:1px solid var(--line);border-radius:0}
+.nic{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:var(--soft);color:var(--primary);font-style:normal}
+.nic.big{width:64px;height:64px}
+.ntx{flex:1;min-width:0;line-height:1.45;font-weight:600;word-break:keep-all}
+.nrow.old .ntx{font-weight:500;color:var(--sub)}.nrow.old .nic{background:#f2f4f8;color:#9aa4b2}
+.nrow.todo .nic{background:#fff1e6;color:#ea6a12}
+.nrow>svg{flex:none;color:#b6bfcb}
+.ndot{flex:none;width:9px;height:9px;margin:0 6px;border-radius:50%;background:var(--primary)}
+.nempty{display:flex;flex-direction:column;align-items:center;gap:14px;padding:90px 0;color:var(--sub);font-size:16px}

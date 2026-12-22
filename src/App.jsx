@@ -54,7 +54,7 @@ export default function App() {
   useEffect(() => {
     if (!bell && !menu) return;
     const h = e => {
-      if (e.target.closest('.popover, .bsheet, #bell, .avatar')) return;
+      if (e.target.closest('.popover, .bsheet, .sheet, #bell, .avatar')) return;
       setBell(false); setMenu(false);
     };
     document.addEventListener('pointerdown', h);
@@ -286,26 +286,27 @@ export default function App() {
     if (data?.supplies && seenReady && seen === null) markSeen([...data.supplies, ...(data.leaves || []).map(l => ({id: 'L' + l.id, status: l.status}))]);
   }, [data, seen, seenReady, markSeen]);
   const nowHM = clock.slice(0, 5);
+  // 알림 목록. read: 이미 읽음 / todo: 관리자가 처리할 일 / mark: 종을 열면 읽음으로 저장할 내용
   const notices = useMemo(() => {
     if (!data || !seen) return [];
     const out = [];
     const verb = {승인: '승인됐어요', 반려: '반려됐어요', 구매완료: '구매가 끝났어요. 받으면 "수령했어요"를 눌러 주세요'};
     (data.supplies || []).filter(x => verb[x.status] && seen[x.id] !== x.status).forEach(x => out.push({
-      key: 's' + x.id + x.status,
+      key: 's' + x.id + x.status, icon: 'box',
       text: `비품 '${x.item}' ${verb[x.status]}${x.status === '반려' && x.note ? ` (${x.note})` : ''}`,
-      onOpen: () => { markSeen([x]); setReqSub('supply'); setTab('supply'); },
-      onDismiss: () => markSeen([x])
+      mark: {supply: [{id: x.id, status: x.status}]},
+      onOpen: () => { setReqSub('supply'); setTab('supply'); }
     }));
     (data.leaves || []).filter(l => (l.status === '승인' || l.status === '반려') && seen['L' + l.id] !== l.status).forEach(l => out.push({
-      key: 'l' + l.id + l.status,
+      key: 'l' + l.id + l.status, icon: 'leave',
       text: `면제 신청(${l.from === l.to ? l.from.slice(5) : l.from.slice(5) + '~' + l.to.slice(5)})이 ${l.status === '승인' ? '승인됐어요' : '반려됐어요'}${l.status === '반려' && l.note ? ` (${l.note})` : ''}`,
-      onOpen: () => { markSeen([{id: 'L' + l.id, status: l.status}]); setReqSub('leave'); setTab('supply'); },
-      onDismiss: () => markSeen([{id: 'L' + l.id, status: l.status}])
+      mark: {supply: [{id: 'L' + l.id, status: l.status}]},
+      onOpen: () => { setReqSub('leave'); setTab('supply'); }
     }));
-    if (data.admin && data.todo?.leave > 0) out.push({key: 'tl', text: `처리할 면제 신청 ${data.todo.leave}건`, onOpen: () => { setAdminGo(g => ({sec: 'leave', n: g.n + 1})); setTab('admin'); }});
-    if (data.admin && data.todo?.supply > 0) out.push({key: 'ts', text: `처리할 비품 요청 ${data.todo.supply}건`, onOpen: () => { setAdminGo(g => ({sec: 'supply', n: g.n + 1})); setTab('admin'); }});
-    if (data.admin && data.todo?.pay > 0) out.push({key: 'tp', text: `납부 확인 대기 ${data.todo.pay}건`, onOpen: () => { setAdminGo(g => ({sec: 'pay', n: g.n + 1})); setTab('admin'); }});
-    // 일정 알림: 일정을 등록할 때 고른 시점(하루 전·당일·1시간 전)에 한 번 떠요. 확인하면 사라져요.
+    if (data.admin && data.todo?.leave > 0) out.push({key: 'tl', todo: true, icon: 'leave', text: `처리할 면제 신청 ${data.todo.leave}건`, onOpen: () => { setAdminGo(g => ({sec: 'leave', n: g.n + 1})); setTab('admin'); }});
+    if (data.admin && data.todo?.supply > 0) out.push({key: 'ts', todo: true, icon: 'box', text: `처리할 비품 요청 ${data.todo.supply}건`, onOpen: () => { setAdminGo(g => ({sec: 'supply', n: g.n + 1})); setTab('admin'); }});
+    if (data.admin && data.todo?.pay > 0) out.push({key: 'tp', todo: true, icon: 'pay', text: `납부 확인 대기 ${data.todo.pay}건`, onOpen: () => { setAdminGo(g => ({sec: 'pay', n: g.n + 1})); setTab('admin'); }});
+    // 일정 알림: 일정을 등록할 때 고른 시점(하루 전·당일·1시간 전)에 떠요.
     const nowMin = Number(nowHM.slice(0, 2)) * 60 + Number(nowHM.slice(3, 5));
     const tomorrow = new Date(new Date(data.today + 'T00:00:00').getTime() + 864e5).toLocaleDateString('en-CA');
     evNotice.forEach(e => {
@@ -315,25 +316,43 @@ export default function App() {
         ['min', e.remind_min && toNext !== null && toNext > 0 && toNext <= e.remind_min, `'${e.title}' 일정이 ${toNext > 59 ? `${Math.floor(toNext / 60)}시간 ${toNext % 60 ? toNext % 60 + '분 ' : ''}` : `${toNext}분 `}뒤에 시작해요 (${e.time})`],
         ['same_day', e.from === data.today, `오늘 '${e.title}' 일정이 있어요${e.time ? ` (${e.time})` : ''}`],
         ['day_before', e.from === tomorrow || (e.from === data.today && (t === null || nowMin < t)), e.from === tomorrow ? `내일 '${e.title}' 일정이 있어요${e.time ? ` (${e.time})` : ''}` : `오늘 '${e.title}' 일정이 있어요${e.time ? ` (${e.time})` : ''}`]
-      ];
-      const hit = rules.find(([k, active]) => active && (k === 'min' ? !!e.remind_min : e.remind.includes(k)) && evSeen[e.id + ':' + k] !== e.from);
+      ].filter(([k, active]) => active && (k === 'min' ? !!e.remind_min : e.remind.includes(k)));
+      const hit = rules.find(([k]) => evSeen[e.id + ':' + k] !== e.from) || rules[0];
       if (!hit) return;
       const key = e.id + ':' + hit[0];
-      const dismiss = () => { const next = {...evSeen, [key]: e.from}; setEvSeen(next); setEvSeenState(next); saveSeen({events: {[key]: e.from}}); };
-      out.push({key: 'ev' + key, text: hit[2], onOpen: () => { dismiss(); setSchedGo(g => ({day: e.from, n: g.n + 1})); setTab('schedule'); }, onDismiss: dismiss});
+      out.push({key: 'ev' + key, icon: 'calendar', text: hit[2], read: evSeen[key] === e.from, mark: {events: {[key]: e.from}},
+        onOpen: () => { setSchedGo(g => ({day: e.from, n: g.n + 1})); setTab('schedule'); }});
     });
     // 내 지각비 납부가 확인됐어요 (확인한 뒤 3일 동안)
-    payNotice.filter(p => evSeen[p.key] !== p.at).forEach(p => {
-      const dismiss = () => { const next = {...evSeen, [p.key]: p.at}; setEvSeen(next); setEvSeenState(next); saveSeen({events: {[p.key]: p.at}}); };
-      out.push({key: 'pn' + p.key + p.at, text: `지각비 납부가 확인됐어요 (${won(p.amount)})`, onOpen: () => { dismiss(); openTab('pay'); }, onDismiss: dismiss});
-    });
-    // 연구실 입장·퇴장: 오늘 것만 떠요. 확인하면 사라지고, 같은 사람이 다시 누르면(시각이 바뀌면) 다시 떠요.
-    presence.filter(p => evSeen[p.key] !== p.at).forEach(p => {
-      const dismiss = () => { const next = {...evSeen, [p.key]: p.at}; setEvSeen(next); setEvSeenState(next); saveSeen({events: {[p.key]: p.at}}); };
-      out.push({key: 'pr' + p.key + p.at, text: `${p.name} 님이 연구실${p.kind === 'in' ? '에 입장' : '에서 퇴장'}했어요 (${p.at})`, onOpen: () => { dismiss(); setTab('board'); }, onDismiss: dismiss});
-    });
+    payNotice.forEach(p => out.push({key: 'pn' + p.key + p.at, icon: 'pay', text: `지각비 납부가 확인됐어요 (${won(p.amount)})`,
+      read: evSeen[p.key] === p.at, mark: {events: {[p.key]: p.at}}, onOpen: () => openTab('pay')}));
+    // 연구실 입장·퇴장: 오늘 것만. 같은 사람이 다시 누르면(시각이 바뀌면) 새 알림으로 떠요.
+    presence.forEach(p => out.push({key: 'pr' + p.key + p.at, icon: 'users',
+      text: `${p.name} 님이 연구실${p.kind === 'in' ? '에 입장' : '에서 퇴장'}했어요 (${p.at})`,
+      read: evSeen[p.key] === p.at, mark: {events: {[p.key]: p.at}}, onOpen: () => setTab('board')}));
     return out;
-  }, [data, seen, markSeen, saveSeen, evNotice, evSeen, presence, payNotice, nowHM]);
+  }, [data, seen, evNotice, evSeen, presence, payNotice, nowHM]);
+
+  // 종을 열면 새 알림은 모두 읽음으로 저장하고, 이번에 읽은 것은 '새 알림'으로 보여 줍니다.
+  const [kept, setKept] = useState([]);
+  const toggleBell = () => {
+    setMenu(false);
+    if (bell) return setBell(false);
+    const fresh = notices.filter(n => !n.read && !n.todo);
+    setKept(fresh);
+    const sup = fresh.flatMap(n => n.mark?.supply || []);
+    const ev = Object.assign({}, ...fresh.map(n => n.mark?.events || {}));
+    if (sup.length) markSeen(sup);
+    if (Object.keys(ev).length) { const next = {...getEvSeen(), ...ev}; setEvSeen(next); setEvSeenState(next); saveSeen({events: ev}); }
+    setBell(true);
+  };
+  const noticeList = useMemo(() => {
+    const fresh = new Set(kept.map(n => n.key));
+    const base = [...notices, ...kept.filter(k => !notices.some(n => n.key === k.key))];
+    return base.map(n => ({...n, fresh: !n.todo && (!n.read || fresh.has(n.key))}));
+  }, [notices, kept]);
+  const unreadCount = notices.filter(n => !n.read && !n.todo).length;
+  const todoCount = notices.filter(n => n.todo).length;
 
   const rec = home?.rec;
   const night = !!home?.night;
@@ -360,7 +379,7 @@ export default function App() {
           <header className="topbar">
             <div className="brand"><Logo size={30} />CUK CVLab</div>
             <div className="actions">
-              <Notices items={notices} open={bell} onToggle={() => { setMenu(false); setBell(b => !b); }} />
+              <Notices items={noticeList} count={unreadCount} dot={todoCount > 0} open={bell} onToggle={toggleBell} />
               <button type="button" className="iconbtn avatar" aria-label="내 정보" onClick={() => { setBell(false); setMenu(m => !m); }}>{data.name.slice(0, 1)}</button>
             </div>
           </header>
