@@ -23,7 +23,6 @@ export default function Pay({data, picked, setPicked, onSend}) {
   const [form, setForm] = useState(false);
   const [copied, setCopied] = useState('');  // '' | 'ok' | 'fail'
   const [ask, setAsk] = useState(false);  // '송금을 완료했나요?' 확인 창
-  const [qr, setQr] = useState(false);
   const [qrUrl, setQrUrl] = useState('');
   const went = useRef(false);  // 송금하러 앱 밖으로 나갔는지
   const done = data.records.filter(r => r.pay === '완료' && !r.waived);
@@ -48,7 +47,7 @@ export default function Pay({data, picked, setPicked, onSend}) {
   useBack(ask, () => setAsk(false));
   // 송금하러 다른 앱으로 갔다가 돌아오면 '송금을 완료했나요?'를 묻습니다.
   useEffect(() => {
-    if (!sheet) { went.current = false; setAsk(false); setQr(false); return; }
+    if (!sheet) { went.current = false; setAsk(false); return; }
     let away = false;
     const h = () => {
       if (document.visibilityState === 'hidden') away = true;
@@ -58,8 +57,8 @@ export default function Pay({data, picked, setPicked, onSend}) {
     return () => document.removeEventListener('visibilitychange', h);
   }, [sheet]);
   useEffect(() => {
-    if (qr && bankLink) QRCode.toDataURL(bankLink, {margin: 1, width: 400, errorCorrectionLevel: 'M'}).then(setQrUrl).catch(() => setQrUrl(''));
-  }, [qr, bankLink]);
+    if (sheet && bankLink) QRCode.toDataURL(bankLink, {margin: 1, width: 400, errorCorrectionLevel: 'M'}).then(setQrUrl).catch(() => setQrUrl(''));
+  }, [sheet, bankLink]);
   const confirmSent = async () => { setAsk(false); await onSend([...picked]); setForm(false); };
   return (
     <div id="pay">
@@ -111,16 +110,12 @@ export default function Pay({data, picked, setPicked, onSend}) {
             </button>
             {copied && <div className="copytoast" role="status">{copied === 'ok' ? '계좌번호가 복사됐어요' : '복사하지 못했어요. 계좌번호를 길게 눌러 복사해 주세요'}</div>}
             {bankLink && <a id="banklink" className="gobtn primary" href={bankLink} target="_blank" rel="noopener noreferrer" onClick={() => { went.current = true; }}>송금하기</a>}
-            {bankLink && (
-              <button type="button" id="qrtoggle" className="link" onClick={() => setQr(q => !q)}>{qr ? 'QR 닫기' : 'QR 코드로 보기'}</button>
-            )}
-            {qr && qrUrl && (
+            {bankLink && qrUrl && (
               <div className="qrcard">
                 <img src={qrUrl} alt="송금 QR 코드" width="180" height="180" />
                 <span>다른 기기의 카메라나 은행 앱으로 찍으면 송금 화면으로 이동해요</span>
               </div>
             )}
-            <button type="button" id="cancel" className="link" onClick={() => setForm(false)}>취소</button>
           </div>
         </>
       )}
