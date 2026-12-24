@@ -350,5 +350,22 @@ body{white-space:pre-line}
 .paycta{position:sticky;bottom:84px;z-index:3;margin:14px 0;box-shadow:0 8px 24px #1d4ed84d}
 .paytitle{margin:4px 0 2px;color:var(--sub);font-size:15px;font-weight:600}
 .payamount{display:block;margin:0 0 14px;font-size:32px;font-weight:800;letter-spacing:-.8px}
-.acctcard{margin:0 0 14px;padding:14px 16px;border-radius:16px;background:#f2f4f8}
+.acctcard{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:14px 14px 14px 16px;border-radius:16px;background:#f2f4f8}.acctinfo{flex:1;min-width:0}
 .acctcard span{font-size:13px;color:var(--sub);font-weight:600}.acctcard p{margin:4px 0 0;font-size:17px;font-weight:700;line-height:1.5;word-break:keep-all}
+.copybtn{flex:none;width:auto;margin:0;padding:9px 14px;border-radius:12px;background:#fff;color:var(--primary);font-size:14px;font-weight:700;box-shadow:0 1px 3px #0f172a1a}.copybtn.done{background:var(--primary);color:#fff}
+.tossbtn{display:block;box-sizing:border-box;width:100%;margin:6px 0;padding:14px;border-radius:14px;background:var(--soft);color:var(--primary-d);font-size:16px;font-weight:700;text-align:center;text-decoration:none}
+
+.gobtn{display:block;box-sizing:border-box;width:100%;margin:6px 0;padding:15px;border-radius:14px;font-size:16px;font-weight:700;text-align:center;text-decoration:none;background:var(--primary);color:#fff}
+#payform #qrtoggle{margin:2px 0;padding:8px;font-size:14px}
+.qrcard{display:flex;flex-direction:column;align-items:center;gap:8px;margin:4px 0 8px;padding:16px;border-radius:16px;background:#f2f4f8;color:var(--sub);font-size:13px;text-align:center}
+.qrcard img{display:block;border-radius:12px;background:#fff;padding:8px;image-rendering:pixelated}
+.askbox{position:fixed;z-index:42;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(100% - 56px);max-width:340px;padding:24px 20px 18px;border-radius:22px;background:#fff;box-shadow:0 16px 48px #0f172a40;text-align:center;animation:pop .18s ease}
+.askbox b{display:block;font-size:19px;font-weight:800}.askbox p{margin:8px 0 18px;color:var(--sub);font-size:14px;line-height:1.5;word-break:keep-all}
+.askbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.askbtns button{margin:0;padding:14px 0;border-radius:14px;font-size:16px;font-weight:700}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-48%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%)}}
+#payform a.gobtn{color:#fff}#payform a.tossbtn{color:var(--primary-d)}
+
+button.acctcard{width:100%;box-sizing:border-box;border:0;text-align:left;color:var(--text);font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}
+button.acctcard:active{background:#e6eaf1}.copyic{flex:none;color:var(--sub)}
+.copytoast{position:fixed;z-index:50;left:50%;bottom:calc(32px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 48px);padding:12px 18px;border-radius:14px;background:#191f28e6;color:#fff;font-size:14px;font-weight:600;text-align:center;word-break:keep-all;animation:toastin .2s ease}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
