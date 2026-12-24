@@ -69,7 +69,7 @@ export default function Ledger({data}) {
         <h3>{Number(s.month.slice(5))}월 요약</h3>
         {s.month_sum.map(x => {
           const on = acc === x.account;
-          const items = s.by_category.filter(c => c.account === x.account);
+          const items = s.entries.filter(e => e.account === x.account && !e.voided);
           return (
             <div key={x.account} className="sumrow">
               <button type="button" className="sumbtn" aria-expanded={on} onClick={() => setAcc(on ? '' : x.account)}>
@@ -79,8 +79,14 @@ export default function Ledger({data}) {
               </button>
               {on && (
                 <div className="sumdetail">
-                  {items.length === 0 && <span>이번 달 지출이 없어요</span>}
-                  {items.map(c => <div key={c.category}><span>{c.category}</span><b>{won(c.amount)}</b></div>)}
+                  {items.length === 0 && <span>이번 달 내역이 없어요</span>}
+                  {items.map(e => (
+                    <div key={e.id}>
+                      <i>{e.day.slice(5).replace('-', '.')}</i>
+                      <span>{e.memo || e.category || e.kind}</span>
+                      <b style={{color: e.kind === '수입' ? '#15803d' : '#b91c1c'}}>{e.kind === '수입' ? '+' : '-'}{sign(e.amount)}</b>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

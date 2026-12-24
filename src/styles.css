@@ -386,3 +386,6 @@ button.acctcard:active{background:#e6eaf1}.copyic{flex:none;color:var(--sub)}
 .pagetitle .ptext{flex:none}.pagetitle .addbtn{padding:6px 12px;font-size:13px}
 .pagetitle .titleact{position:relative;top:-3px}
 .pagetitle .titleact{top:-6px}
+
+.pagetitle .titleact{top:-4.5px}
+.sumdetail div{gap:10px;align-items:baseline}.sumdetail i{flex:none;font-style:normal;font-size:13px;color:#98a2b3}.sumdetail div span{flex:1;min-width:0;color:var(--text);word-break:keep-all}.sumdetail div b{flex:none;white-space:nowrap}
