@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import {createPortal} from 'react-dom';
 import MonthNav from './MonthNav';
 import {call, receiptUrl, uploadReceipt} from '../api';
 import {useBack} from '../back';
@@ -19,6 +20,9 @@ export default function Ledger({data}) {
   const [s, setS] = useState(null);
   const [view, setView] = useState('');       // 영수증 보기(이미지 주소)
   const [open, setOpen] = useState(false);    // 기록 추가 폼
+  const [slot, setSlot] = useState(null);     // 제목 오른쪽 버튼 자리
+  useEffect(() => { setSlot(document.getElementById('titleAction')); }, []);
+  const [acc, setAcc] = useState('');          // 월 요약에서 펼친 계정
   const blank = {day: data.today, account: '', kind: '지출', category: '', amount: '', memo: ''};
   const [f, setF] = useState(blank);
   const [file, setFile] = useState(null);
@@ -29,6 +33,7 @@ export default function Ledger({data}) {
   };
   useEffect(() => { load(month); }, [month]);  // eslint-disable-line react-hooks/exhaustive-deps
 
+  useBack(open, () => setOpen(false));
   useBack(!!view, () => setView(v => { if (v) URL.revokeObjectURL(v); return ''; }));
 
   if (!s) return <div id="ledger" />;
@@ -55,64 +60,70 @@ export default function Ledger({data}) {
     const done = wait('처리 중…');
     try { await call('admin_ledger_void', {id: x.id, reason}); setS(await call('ledger_state', {month})); } catch (er) { alert(er.message); } finally { done(); }
   };
-  const max = Math.max(1, ...s.by_category.map(x => x.amount));
 
   return (
     <div id="ledger">
       <MonthNav label={`${s.month.replace('-', '년 ')}월`} onPrev={() => setMonth(shift(s.month, -1))} onNext={() => setMonth(shift(s.month, 1))} nextDisabled={s.month >= now} />
+
+      <div className="box">
+        <h3>{Number(s.month.slice(5))}월 요약</h3>
+        {s.month_sum.map(x => {
+          const on = acc === x.account;
+          const items = s.by_category.filter(c => c.account === x.account);
+          return (
+            <div key={x.account} className="sumrow">
+              <button type="button" className="sumbtn" aria-expanded={on} onClick={() => setAcc(on ? '' : x.account)}>
+                <b>{x.account}</b>
+                <span><b style={{color: '#15803d'}}>+{sign(x.income)}</b> <b style={{color: '#b91c1c'}}>-{sign(x.expense)}</b></span>
+                <svg className={'chev' + (on ? ' up' : '')} viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+              </button>
+              {on && (
+                <div className="sumdetail">
+                  {items.length === 0 && <span>이번 달 지출이 없어요</span>}
+                  {items.map(c => <div key={c.category}><span>{c.category}</span><b>{won(c.amount)}</b></div>)}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
 
       <div className="kpis">
         {s.balances.map(b => (
           <div key={b.account}>
             <span className="small">{b.account} 잔액</span>
             <b style={b.balance < 0 ? {color: '#b91c1c'} : null}>{won(b.balance)}</b>
-            <span className="small">수입 {sign(b.income)}</span><span className="small">지출 {sign(b.expense)}</span>
           </div>
         ))}
       </div>
 
-      <div className="box">
-        <h3>{Number(s.month.slice(5))}월 요약</h3>
-        {s.month_sum.map(x => (
-          <div key={x.account} className="row" style={{justifyContent: 'space-between'}}>
-            <b>{x.account}</b><span>수입 {won(x.income)} · 지출 {won(x.expense)}</span>
-          </div>
-        ))}
-        {s.by_category.length > 0 && <p className="small" style={{marginBottom: 2}}><b>지출 항목별</b></p>}
-        {s.by_category.map(x => (
-          <div key={x.account + x.category} className="catbar">
-            <div className="row" style={{justifyContent: 'space-between'}}><span className="small">{x.account} · {x.category}</span><b>{won(x.amount)}</b></div>
-            <div className="bar"><i style={{width: Math.max(4, x.amount / max * 100) + '%'}} /></div>
-          </div>
-        ))}
-      </div>
-
-      {data.admin && (
-        <div className="box">
-          <div className="row" style={{justifyContent: 'space-between', alignItems: 'center'}}>
-            <h3 style={{margin: 0}}>기록 추가</h3>
-            <button type="button" className="sm" onClick={() => setOpen(o => !o)}>{open ? '닫기' : '열기'}</button>
-          </div>
-          {open && (
+      {data.admin && slot && createPortal(
+        <button type="button" id="ledgerAdd" className="addbtn" onClick={() => setOpen(true)}>기록 추가</button>, slot)}
+      {data.admin && open && (
+        <>
+          <div className="scrim" onClick={() => setOpen(false)} />
+          <div id="ledgerForm" className="bsheet formsheet" role="dialog" aria-label="기록 추가">
+            <div className="grab" />
+            <p className="paytitle">기록 추가</p>
             <form onSubmit={add}>
-              <div className="row">
-                <select id="lgAccount" value={account} onChange={e => setF({...f, account: e.target.value})}>{s.accounts.map(a => <option key={a}>{a}</option>)}</select>
-                <select id="lgKind" value={f.kind} onChange={e => setF({...f, kind: e.target.value})}><option>지출</option><option>수입</option></select>
-              </div>
-              <input id="lgDay" type="date" required max={data.today} value={f.day} onChange={e => setF({...f, day: e.target.value})} />
-              <select id="lgCategory" required={f.kind === '지출'} value={f.category} onChange={e => setF({...f, category: e.target.value})}>
-                <option value="">{f.kind === '지출' ? '항목 선택' : '항목 (선택)'}</option>
-                {s.categories.map(c => <option key={c}>{c}</option>)}
-              </select>
-              <input id="lgAmount" type="number" min="1" required placeholder="금액(원)" value={f.amount} onChange={e => setF({...f, amount: e.target.value})} />
-              <input id="lgMemo" placeholder="메모 (예: A4 용지 5박스)" maxLength={200} value={f.memo} onChange={e => setF({...f, memo: e.target.value})} />
-              <label className="small" style={{display: 'block'}}>영수증 사진 (선택)
-                <input id="lgFile" className="file" type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] || null)} />
-              </label>
-              <button className="primary">기록하기</button>
-            </form>
-          )}
-        </div>
+            <div className="row">
+              <select id="lgAccount" value={account} onChange={e => setF({...f, account: e.target.value})}>{s.accounts.map(a => <option key={a}>{a}</option>)}</select>
+              <select id="lgKind" value={f.kind} onChange={e => setF({...f, kind: e.target.value})}><option>지출</option><option>수입</option></select>
+            </div>
+            <input id="lgDay" type="date" required max={data.today} value={f.day} onChange={e => setF({...f, day: e.target.value})} />
+            <select id="lgCategory" required={f.kind === '지출'} value={f.category} onChange={e => setF({...f, category: e.target.value})}>
+              <option value="">{f.kind === '지출' ? '항목 선택' : '항목 (선택)'}</option>
+              {s.categories.map(c => <option key={c}>{c}</option>)}
+            </select>
+            <input id="lgAmount" type="number" min="1" required placeholder="금액(원)" value={f.amount} onChange={e => setF({...f, amount: e.target.value})} />
+            <input id="lgMemo" placeholder="메모 (예: A4 용지 5박스)" maxLength={200} value={f.memo} onChange={e => setF({...f, memo: e.target.value})} />
+            <label className="small" style={{display: 'block'}}>영수증 사진 (선택)
+              <input id="lgFile" className="file" type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] || null)} />
+            </label>
+            <button className="primary">기록하기</button>
+          </form>
+          </div>
+        </>
       )}
 
       <table id="ledgerlist">
@@ -126,10 +137,13 @@ export default function Ledger({data}) {
                 <span className="badge">{x.account}</span> {x.category && <span className="badge">{x.category}</span>}
                 <div style={x.voided ? {textDecoration: 'line-through'} : null}>{x.memo || '\u00a0'}</div>
                 {x.voided && <div className="small">무효: {x.void_reason}</div>}
-                <div className="small">입력 {x.by}
-                  {x.receipt && <> · <button type="button" className="sm linkbtn" onClick={() => show(x.receipt)}>영수증</button></>}
-                  {data.admin && !x.voided && <> · <button type="button" className="sm linkbtn" onClick={() => voidIt(x)}>무효</button></>}
-                </div>
+                {(x.receipt || (data.admin && !x.voided)) && (
+                  <div className="small">
+                    {x.receipt && <button type="button" className="sm linkbtn" onClick={() => show(x.receipt)}>영수증</button>}
+                    {x.receipt && data.admin && !x.voided && ' · '}
+                    {data.admin && !x.voided && <button type="button" className="sm linkbtn" onClick={() => voidIt(x)}>무효</button>}
+                  </div>
+                )}
               </td>
               <td style={{whiteSpace: 'nowrap', fontWeight: 700, color: x.kind === '수입' ? '#15803d' : '#b91c1c', textDecoration: x.voided ? 'line-through' : 'none'}}>
                 {x.kind === '수입' ? '+' : '-'}{sign(x.amount)}

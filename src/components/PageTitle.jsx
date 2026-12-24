@@ -3,7 +3,8 @@ export default function PageTitle({children, onBack}) {
   return (
     <h1 className="pagetitle">
       {onBack && <button type="button" id="pageBack" className="iconbtn" aria-label="뒤로" onClick={onBack}>←</button>}
-      {children}
+      <span className="ptext">{children}</span>
+      <span id="titleAction" className="titleact" />
     </h1>
   );
 }

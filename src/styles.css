@@ -371,3 +371,18 @@ button.acctcard:active{background:#e6eaf1}.copyic{flex:none;color:var(--sub)}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 
 #account{white-space:pre-line}
+
+.catlist{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}
+
+.sumrow{border-top:1px solid var(--line)}.sumrow:first-of-type{border-top:0}
+.sumbtn{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:14px 0;border:0;border-radius:0;background:none;color:var(--text);font-family:inherit;font-size:16px;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sumbtn>b{flex:1}.sumbtn .chev{flex:none;color:var(--sub);transition:transform .2s}.sumbtn .chev.up{transform:rotate(180deg)}
+.sumdetail{margin:0 0 12px;padding:12px 14px;border-radius:14px;background:#f2f4f8;font-size:14px;color:var(--sub)}
+.sumdetail div{display:flex;justify-content:space-between;padding:4px 0}.sumdetail b{color:var(--text)}
+
+.pagetitle .ptext{flex:1}.pagetitle .titleact:empty{display:none}
+.addbtn{margin:0;padding:9px 16px;border-radius:999px;background:var(--soft);color:var(--primary);font-size:14px;font-weight:700}
+.formsheet{max-height:88vh;overflow-y:auto}.formsheet form{display:flex;flex-direction:column;gap:8px}.formsheet form>*{margin:0}
+.pagetitle .ptext{flex:none}.pagetitle .addbtn{padding:6px 12px;font-size:13px}
+.pagetitle .titleact{position:relative;top:-3px}
+.pagetitle .titleact{top:-6px}
