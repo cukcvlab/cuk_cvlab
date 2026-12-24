@@ -74,7 +74,7 @@ tr.late td{background:#fff3f3}tr.paid td{background:#effaf2}
 /* 납부 */
 #paylist input{margin:0}#paylist tr.pick{cursor:pointer}#paylist tr.unpaid td{background:#fff3f3}#paylist tr.on td{background:#ffe0e0}
 #due{margin:4px 2px 10px;font-size:15px;font-weight:600}
-#payform{margin-top:10px;padding:16px;border-radius:var(--r);background:#fff;box-shadow:0 0 0 2px var(--primary),var(--shadow)}#payform a{display:block;margin:8px 0;word-break:break-all;color:var(--primary)}
+#payform a{display:block;margin:8px 0;word-break:break-all;color:var(--primary)}
 
 /* 관리 대시보드 */
 .dash{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
@@ -327,3 +327,28 @@ body{white-space:pre-line}
 .nrow>svg{flex:none;color:#b6bfcb}
 .ndot{flex:none;width:9px;height:9px;margin:0 6px;border-radius:50%;background:var(--primary)}
 .nempty{display:flex;flex-direction:column;align-items:center;gap:14px;padding:90px 0;color:var(--sub);font-size:16px}
+
+/* 지각비 납부 목록 (토스 느낌) */
+.paybox{padding:6px 6px 8px}
+.payfilter{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 6px;font-size:15px}
+.payfilter .link{width:auto;margin:0;padding:6px 8px;font-size:14px}
+.prow{display:flex;align-items:center;gap:12px;padding:14px 12px;border-radius:16px}
+.prow+.prow{border-top:1px solid var(--line);border-radius:0}
+.prow[role=button]{cursor:pointer}.prow.on{background:var(--soft);border-radius:16px}
+.prow.on+.prow{border-top-color:transparent}
+.pck{flex:none;appearance:none;-webkit-appearance:none;width:24px;height:24px;margin:0;border:2px solid #cfd6e1;border-radius:50%;background:#fff;display:grid;place-items:center;cursor:pointer}
+.pck:checked{border-color:var(--primary);background:var(--primary)}
+.pck:checked::after{content:'';width:6px;height:11px;margin-top:-2px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.pck.gap{border-color:transparent;background:none}
+.pmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pmain b{font-size:16px;font-weight:700}.pmain span{font-size:13px;color:var(--sub)}
+.pside{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.pside b{font-size:16px;font-weight:700;letter-spacing:-.2px}
+.prow.tok .pmain b,.prow.tok .pside b{color:var(--sub);font-weight:600}
+.pill{padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;font-style:normal}
+.pill.tbad{background:#fdecec;color:var(--danger)}.pill.twait{background:#fff4e0;color:#c76a00}.pill.tok{background:#e8f6ee;color:#1b8a4b}
+.paycta{position:sticky;bottom:84px;z-index:3;margin:14px 0;box-shadow:0 8px 24px #1d4ed84d}
+.paytitle{margin:4px 0 2px;color:var(--sub);font-size:15px;font-weight:600}
+.payamount{display:block;margin:0 0 14px;font-size:32px;font-weight:800;letter-spacing:-.8px}
+.acctcard{margin:0 0 14px;padding:14px 16px;border-radius:16px;background:#f2f4f8}
+.acctcard span{font-size:13px;color:var(--sub);font-weight:600}.acctcard p{margin:4px 0 0;font-size:17px;font-weight:700;line-height:1.5;word-break:keep-all}
