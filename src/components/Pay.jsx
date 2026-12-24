@@ -105,7 +105,7 @@ export default function Pay({data, picked, setPicked, onSend}) {
             <b id="payamount" className="payamount">{won(total(chosen))}</b>
             <button type="button" id="copyacct" className="acctcard" aria-label="계좌번호 복사"
               onClick={async () => { went.current = true; setCopied((await copyText(acctNumber(account))) ? 'ok' : 'fail'); setTimeout(() => setCopied(''), 2000); }}>
-              <div className="acctinfo"><p id="account">{account}</p></div>
+              <div className="acctinfo"><p id="account">{account.replace(/\s*(\()/, '\n$1')}</p></div>
               <svg className="copyic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="3" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>
             </button>
             {copied && <div className="copytoast" role="status">{copied === 'ok' ? '계좌번호가 복사됐어요' : '복사하지 못했어요. 계좌번호를 길게 눌러 복사해 주세요'}</div>}

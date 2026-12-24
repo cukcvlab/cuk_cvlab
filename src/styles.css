@@ -369,3 +369,5 @@ button.acctcard{width:100%;box-sizing:border-box;border:0;text-align:left;color:
 button.acctcard:active{background:#e6eaf1}.copyic{flex:none;color:var(--sub)}
 .copytoast{position:fixed;z-index:50;left:50%;bottom:calc(32px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 48px);padding:12px 18px;border-radius:14px;background:#191f28e6;color:#fff;font-size:14px;font-weight:600;text-align:center;word-break:keep-all;animation:toastin .2s ease}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+
+#account{white-space:pre-line}
